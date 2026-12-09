@@ -3,6 +3,10 @@
     {
       "source": "/api/:path*",
       "destination": "https://opencode-cloud.tailc05169.ts.net:8443/api/:path*"
+    },
+    {
+      "source": "/(.*)",
+      "destination": "/index.html"
     }
   ]
 }
