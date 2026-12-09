@@ -1,0 +1,13 @@
+{
+  "name": "@zug/wallet",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@zug/core": "workspace:*",
+    "effect": "4.2.1"
+  }
+}
