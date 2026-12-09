@@ -60,11 +60,16 @@ export class WalletService {
       });
       await wallet.accounts.attachSigner({ accountId: account.id, signer });
     }
-    const issued = await wallet.addresses.next({
-      accountId: account.id,
-      request: { format: "unified", transparent: "omit", sapling: "omit", ironwood: "require" }
-    });
-    return new WalletService(wallet, light, account.id, issued.address);
+    const request = {
+      format: "unified",
+      transparent: "omit",
+      sapling: "omit",
+      ironwood: "require"
+    } as const;
+    const current = await wallet.addresses.current({ accountId: account.id, request });
+    const address =
+      current ?? (await wallet.addresses.next({ accountId: account.id, request })).address;
+    return new WalletService(wallet, light, account.id, address);
   }
 
   async sync(): Promise<void> {
@@ -112,6 +117,38 @@ export class WalletService {
       }
     }
     return out;
+  }
+
+  async rawHistory(limit = 30): Promise<
+    readonly {
+      readonly txid: string;
+      readonly height: number | null;
+      readonly delta: string;
+      readonly received: string;
+      readonly spent: string;
+    }[]
+  > {
+    const page = await this.wallet.getHistory({ accountId: this.accountId, limit });
+    return page.items.map((item) => ({
+      txid: item.txid,
+      height: item.minedHeight,
+      delta: item.balanceDelta.toString(),
+      received: item.totalReceived.toString(),
+      spent: item.totalSpent.toString()
+    }));
+  }
+
+  async scanState(): Promise<{
+    readonly tipHeight: number | null;
+    readonly maxScannedHeight: number | null;
+    readonly fullyScannedHeight: number | null;
+  }> {
+    const page = await this.wallet.getHistory({ accountId: this.accountId, limit: 1 });
+    return {
+      tipHeight: page.scan.tipHeight,
+      maxScannedHeight: page.scan.maxScannedHeight,
+      fullyScannedHeight: page.scan.fullyScannedHeight
+    };
   }
 
   async send(memo: string, amountZat: bigint, to: string, idempotencyKey: string): Promise<void> {
