@@ -4,7 +4,7 @@ import { useCopy } from "./use-copy";
 import { usePrompt } from "./use-prompt";
 import { useSnapshot } from "./use-snapshot";
 
-const lineOne = ["Break", "the", "agent."] as const;
+const lineOne = ["Break", "the", "agent"] as const;
 const lineTwo = ["Take", "the", "ZEC"] as const;
 
 export function Home(): ReactElement {
