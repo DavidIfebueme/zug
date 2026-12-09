@@ -1046,14 +1046,14 @@ details p {
 }
 
 .line + .line {
-  margin-top: 0.2em;
+  margin-top: 0.55em;
 }
 
 .slam {
   display: inline-block;
   margin-right: 0.4em;
   opacity: 0;
-  animation: slam 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  animation: slam 0.7s cubic-bezier(0.2, 0.8, 0.2, 1) both;
 }
 
 .slam:last-child {

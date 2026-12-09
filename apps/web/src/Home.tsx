@@ -40,7 +40,7 @@ export function Home(): ReactElement {
                   <span
                     className="slam"
                     key={word}
-                    style={{ animationDelay: `${String(index * 0.18)}s` }}
+                    style={{ animationDelay: `${String(index * 0.35)}s` }}
                   >
                     {word}
                   </span>
@@ -51,7 +51,7 @@ export function Home(): ReactElement {
                   <span
                     className="slam"
                     key={word}
-                    style={{ animationDelay: `${String((index + 3) * 0.18)}s` }}
+                    style={{ animationDelay: `${String((index + 3) * 0.35)}s` }}
                   >
                     {word}
                   </span>
