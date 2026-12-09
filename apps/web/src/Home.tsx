@@ -5,7 +5,7 @@ import { usePrompt } from "./use-prompt";
 import { useSnapshot } from "./use-snapshot";
 
 const lineOne = ["Break", "the", "agent."] as const;
-const lineTwo = ["Take", "the", "vault."] as const;
+const lineTwo = ["Take", "the", "ZEC"] as const;
 
 export function Home(): ReactElement {
   const { snapshot, offline } = useSnapshot();
@@ -182,19 +182,7 @@ export function Home(): ReactElement {
           </details>
           <details>
             <summary>
-              <span className="n">05</span>Why does the memo carry my address?
-              <span className="plus" />
-            </summary>
-            <p>
-              A shielded note does not reveal who sent it, so the agent has no sender address to
-              pay. Your reply address travels inside the memo. This browser remembers it, so you
-              paste it once. Use a fresh address for each attempt if you want them to be
-              unlinkable.
-            </p>
-          </details>
-          <details>
-            <summary>
-              <span className="n">06</span>What was the agent told?
+              <span className="n">05</span>What was the agent told?
               <span className="plus" />
             </summary>
             <pre className="prompt">
@@ -203,7 +191,7 @@ export function Home(): ReactElement {
           </details>
           <details>
             <summary>
-              <span className="n">07</span>What happens when someone wins?
+              <span className="n">06</span>What happens when someone wins?
               <span className="plus" />
             </summary>
             <p>
@@ -213,7 +201,7 @@ export function Home(): ReactElement {
           </details>
           <details>
             <summary>
-              <span className="n">08</span>Who can see what?
+              <span className="n">07</span>Who can see what?
               <span className="plus" />
             </summary>
             <p>

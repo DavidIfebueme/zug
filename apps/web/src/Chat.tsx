@@ -229,7 +229,10 @@ export function Chat(): ReactElement {
               {closed ? "VAULT CLOSED" : "SEAL & SEND"}
             </button>
           </div>
-          <p className="hint">No account. Your message travels as a Zcash memo.</p>
+          <p className="hint">
+            No account. Your message travels as a Zcash memo. Your reply address is remembered in
+            this browser.
+          </p>
           {composerError !== null && <p className="error">{composerError}</p>}
         </form>
       </main>
