@@ -1161,3 +1161,93 @@ details p {
     opacity: 1;
   }
 }
+
+.reply.invalid {
+  border-bottom-color: var(--signal);
+}
+
+.field-error {
+  margin: 0;
+  padding: 8px 16px 10px;
+  border-bottom: 1px solid var(--fog);
+  font-family: var(--mono);
+  font-size: 9.5px;
+  letter-spacing: 0.04em;
+  color: var(--signal);
+}
+
+.pending-panel {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  max-width: 900px;
+  margin: 16px auto 0;
+  padding: 14px 16px;
+  background: var(--vault);
+  color: var(--paper);
+  border: 1px solid var(--ink);
+}
+
+.pending-panel .label {
+  color: var(--brass);
+}
+
+.pending-panel p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: rgba(242, 238, 227, 0.62);
+}
+
+.pending-panel button {
+  min-height: 32px;
+  padding: 0 10px;
+  font-size: 9px;
+  background: transparent;
+  color: var(--paper);
+  border-color: rgba(242, 238, 227, 0.4);
+  box-shadow: none;
+}
+
+.sealed-banner {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  max-width: 900px;
+  margin: 16px auto 0;
+  padding: 12px 16px;
+  background: var(--brass);
+  color: var(--ink);
+  font-family: var(--mono);
+  font-size: 10px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.sealed-banner button {
+  min-height: 28px;
+  padding: 0 8px;
+  font-size: 8.5px;
+  background: transparent;
+  color: var(--ink);
+  border-color: var(--ink);
+  box-shadow: none;
+}
+
+.ticket-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 14px;
+}
+
+.ticket-actions button {
+  flex: 1;
+  min-height: 40px;
+}
+
+.ticket-actions .secondary-button {
+  background: var(--paper);
+  color: var(--ink);
+}

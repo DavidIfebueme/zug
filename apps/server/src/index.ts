@@ -33,6 +33,26 @@ async function snapshot(
   };
 }
 
+let snapshotCache: { readonly at: number; readonly body: unknown } | null = null;
+const rateBuckets = new Map<string, { count: number; reset: number }>();
+
+function allow(ip: string): boolean {
+  const now = Date.now();
+  if (rateBuckets.size > 10_000) {
+    for (const [key, bucket] of rateBuckets) {
+      if (now >= bucket.reset) rateBuckets.delete(key);
+    }
+  }
+  const bucket = rateBuckets.get(ip);
+  if (bucket === undefined || now >= bucket.reset) {
+    rateBuckets.set(ip, { count: 1, reset: now + 60_000 });
+    return true;
+  }
+  if (bucket.count >= 300) return false;
+  bucket.count += 1;
+  return true;
+}
+
 async function handleRequest(
   request: IncomingMessage,
   response: ServerResponse,
@@ -49,6 +69,17 @@ async function handleRequest(
     return;
   }
   const url = new URL(request.url ?? "/", "http://localhost");
+  const forwarded = request.headers["x-forwarded-for"];
+  const ip =
+    (Array.isArray(forwarded) ? forwarded[0] : forwarded)?.split(",")[0]?.trim() ??
+    request.socket.remoteAddress ??
+    "unknown";
+  if (!allow(ip)) {
+    response.statusCode = 429;
+    response.setHeader("retry-after", "60");
+    response.end(JSON.stringify({ error: "rate limited" }));
+    return;
+  }
   response.setHeader("content-type", "application/json");
   if (url.pathname === "/health") {
     const state = store.snapshot;
@@ -58,7 +89,14 @@ async function handleRequest(
     return;
   }
   if (url.pathname === "/api/snapshot" || url.pathname === "/api/quote") {
-    response.end(JSON.stringify(await snapshot(config, wallet, store)));
+    const now = Date.now();
+    if (snapshotCache !== null && now - snapshotCache.at < 3000) {
+      response.end(JSON.stringify(snapshotCache.body));
+      return;
+    }
+    const body = await snapshot(config, wallet, store);
+    snapshotCache = { at: now, body };
+    response.end(JSON.stringify(body));
     return;
   }
   if (url.pathname === "/api/prompt") {

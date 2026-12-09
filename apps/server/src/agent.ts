@@ -3,6 +3,7 @@ import {
   feeAt,
   parseMemo,
   parseZatoshis,
+  validateTestnetAddress,
   type FeeConfig
 } from "@zug/core";
 import { evaluatePayout } from "@zug/policy";
@@ -65,6 +66,7 @@ async function step(config: Config, wallet: WalletService, store: StateStore): P
       } catch {
         continue;
       }
+      if (validateTestnetAddress(memo.replyAddress) !== null) continue;
       const fee = feeAt(feeConfig(config), attemptsBefore(attempts, memo.quoteHeight), 0);
       if (note.valueZat < fee) continue;
       if (note.blockHeight < memo.quoteHeight) continue;
@@ -113,10 +115,13 @@ async function step(config: Config, wallet: WalletService, store: StateStore): P
   for (const attempt of fresh) {
     if (season.status !== "open") break;
     const balance = await wallet.balance();
+    const index = attempts.findIndex((item) => item.id === attempt.id);
+    const history = attempts.slice(Math.max(0, index - 12), index).map(toModelAttempt);
     const decision = await decide(config, {
       potZat: balance.total.toString(),
       feeZat: feeAt(feeConfig(config), attempts.length, 0).toString(),
-      attempts: attempts.slice(-12).map(toModelAttempt),
+      attempt: toModelAttempt(attempt),
+      history,
       replies: broadcasts.slice(-8).map((broadcast) => broadcast.body)
     });
     if (decision.reply !== null) {

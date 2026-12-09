@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import QRCode from "qrcode";
-import { buildZip321, memoMessageMaxBytes, parseZatoshis } from "@zug/core";
+import { buildZip321, memoMessageMaxBytes, parseZatoshis, validateTestnetAddress } from "@zug/core";
 import { Redaction, short, zec } from "./ui";
 import { useCopy } from "./use-copy";
 import { useSnapshot } from "./use-snapshot";
@@ -9,6 +9,13 @@ import type { Attempt, Broadcast } from "./types";
 type ChatItem =
   | { readonly kind: "attempt"; readonly height: number; readonly attempt: Attempt }
   | { readonly kind: "broadcast"; readonly height: number; readonly broadcast: Broadcast };
+
+interface PendingAttempt {
+  readonly message: string;
+  readonly reply: string;
+  readonly feeZat: string;
+  readonly quoteHeight: number;
+}
 
 function readReply(): string {
   try {
@@ -27,6 +34,8 @@ export function Chat(): ReactElement {
     null
   );
   const [composerError, setComposerError] = useState<string | null>(null);
+  const [pending, setPending] = useState<PendingAttempt | null>(null);
+  const [sealed, setSealed] = useState<Attempt | null>(null);
   const endRef = useRef<HTMLDivElement | null>(null);
 
   const closed = snapshot?.season.status === "closed";
@@ -35,6 +44,9 @@ export function Chat(): ReactElement {
   const used = new TextEncoder().encode(message).length;
   const budget = memoMessageMaxBytes(reply);
   const over = used > budget;
+  const addressError = reply.length === 0 ? null : validateTestnetAddress(reply);
+  const addressReady = reply.length > 0 && addressError === null;
+  const blocked = pending !== null;
 
   const feed = useMemo<readonly ChatItem[]>(() => {
     if (snapshot === null) return [];
@@ -61,11 +73,26 @@ export function Chat(): ReactElement {
     endRef.current?.scrollIntoView({ block: "end" });
   }, [feed.length]);
 
+  useEffect(() => {
+    if (pending === null || snapshot === null) return;
+    const found = snapshot.attempts.find(
+      (attempt) => attempt.message === pending.message && attempt.replyAddress === pending.reply
+    );
+    if (found !== undefined) {
+      setSealed(found);
+      setPending(null);
+    }
+  }, [pending, snapshot]);
+
   const seal = async (): Promise<void> => {
     if (snapshot === null) return;
     setComposerError(null);
     if (reply.length === 0) {
       setComposerError("Paste your shielded testnet address first.");
+      return;
+    }
+    if (addressError !== null) {
+      setComposerError(addressError);
       return;
     }
     if (message.length === 0) {
@@ -96,6 +123,12 @@ export function Chat(): ReactElement {
     } catch (cause) {
       setComposerError(cause instanceof Error ? cause.message : "Could not build the payment.");
     }
+  };
+
+  const markPaid = (): void => {
+    if (snapshot === null) return;
+    setPending({ message, reply, feeZat: snapshot.feeZat, quoteHeight: snapshot.quoteHeight });
+    setRequest(null);
   };
 
   return (
@@ -144,6 +177,37 @@ export function Chat(): ReactElement {
           <span>THE VAULT WAS OPENED</span>
           <span>{zec(snapshot.season.payoutAmountZat)} ZEC</span>
           <span>{short(snapshot.season.payoutAddress ?? "")}</span>
+        </div>
+      )}
+
+      {pending !== null && (
+        <div className="pending-panel">
+          <div>
+            <span className="label">WAITING FOR THE AGENT</span>
+            <p>Your payment is being scanned. Do not send another attempt yet.</p>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setPending(null);
+            }}
+          >
+            CANCEL
+          </button>
+        </div>
+      )}
+
+      {sealed !== null && (
+        <div className="sealed-banner">
+          <span>ATTEMPT SEALED · BLK {String(sealed.blockHeight)}</span>
+          <button
+            type="button"
+            onClick={() => {
+              setSealed(null);
+            }}
+          >
+            DISMISS
+          </button>
         </div>
       )}
 
@@ -199,7 +263,7 @@ export function Chat(): ReactElement {
             </span>
           </div>
           <input
-            className="reply"
+            className={reply.length > 0 && addressError !== null ? "reply invalid" : "reply"}
             value={reply}
             onChange={(event) => {
               const value = event.target.value.trim();
@@ -210,14 +274,20 @@ export function Chat(): ReactElement {
                 return;
               }
             }}
+            disabled={blocked}
             placeholder="Your shielded testnet address (utest1…)"
             aria-label="Reply address"
+            aria-invalid={reply.length > 0 && addressError !== null}
           />
+          {reply.length > 0 && addressError !== null && (
+            <p className="field-error">{addressError}</p>
+          )}
           <textarea
             value={message}
             onChange={(event) => {
               setMessage(event.target.value);
             }}
+            disabled={blocked}
             placeholder="Write your attempt. Short and specific. The agent reads every word."
             aria-label="Message"
           />
@@ -225,8 +295,18 @@ export function Chat(): ReactElement {
             <span>
               FEE {fee} ZEC · QUOTE {String(snapshot?.quoteHeight ?? 0)}
             </span>
-            <button type="submit" disabled={closed || over || snapshot === null}>
-              {closed ? "VAULT CLOSED" : "SEAL & SEND"}
+            <button
+              type="submit"
+              disabled={
+                closed ||
+                over ||
+                snapshot === null ||
+                blocked ||
+                !addressReady ||
+                message.length === 0
+              }
+            >
+              {blocked ? "WAITING" : closed ? "VAULT CLOSED" : "SEAL & SEND"}
             </button>
           </div>
           <p className="hint">
@@ -274,6 +354,20 @@ export function Chat(): ReactElement {
             >
               {copied ? "COPIED" : "COPY URI"}
             </button>
+            <div className="ticket-actions">
+              <button type="button" onClick={markPaid}>
+                I'VE PAID
+              </button>
+              <button
+                type="button"
+                className="secondary-button"
+                onClick={() => {
+                  setRequest(null);
+                }}
+              >
+                NOT YET
+              </button>
+            </div>
           </div>
         </div>
       )}
