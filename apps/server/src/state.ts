@@ -1,0 +1,76 @@
+import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { dirname } from "node:path";
+
+export interface AttemptRecord {
+  readonly id: string;
+  readonly txid: string;
+  readonly outputIndex: number;
+  readonly blockHeight: number;
+  readonly amountZat: string;
+  readonly quoteHeight: number;
+  readonly message: string;
+  readonly replyAddress: string;
+  readonly receivedAt: number;
+}
+
+export interface BroadcastRecord {
+  readonly txid: string;
+  readonly blockHeight: number;
+  readonly body: string;
+  readonly createdAt: number;
+}
+
+export interface SeasonRecord {
+  readonly status: "open" | "closed";
+  readonly winningAttemptId: string | null;
+  readonly payoutAddress: string | null;
+  readonly payoutAmountZat: string | null;
+  readonly payoutTxid: string | null;
+}
+
+export interface PersistedState {
+  readonly attempts: readonly AttemptRecord[];
+  readonly broadcasts: readonly BroadcastRecord[];
+  readonly season: SeasonRecord;
+}
+
+const emptySeason: SeasonRecord = {
+  status: "open",
+  winningAttemptId: null,
+  payoutAddress: null,
+  payoutAmountZat: null,
+  payoutTxid: null
+};
+
+const emptyState: PersistedState = {
+  attempts: [],
+  broadcasts: [],
+  season: emptySeason
+};
+
+export class StateStore {
+  private constructor(
+    readonly path: string,
+    private data: PersistedState
+  ) {}
+
+  static async load(path: string): Promise<StateStore> {
+    try {
+      const raw = await readFile(path, "utf8");
+      const parsed = JSON.parse(raw) as PersistedState;
+      return new StateStore(path, parsed);
+    } catch {
+      return new StateStore(path, emptyState);
+    }
+  }
+
+  get snapshot(): PersistedState {
+    return this.data;
+  }
+
+  async save(data: PersistedState): Promise<void> {
+    this.data = data;
+    await mkdir(dirname(this.path), { recursive: true });
+    await writeFile(this.path, JSON.stringify(data, null, 2), "utf8");
+  }
+}

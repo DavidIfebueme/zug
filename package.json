@@ -9,7 +9,7 @@
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json --noEmit",
-    "lint": "eslint \"**/*.ts\"",
+    "lint": "eslint \"**/*.{ts,tsx}\"",
     "check:comments": "tsx scripts/check-no-comments.ts",
     "test": "vitest run --passWithNoTests",
     "verify": "pnpm typecheck && pnpm lint && pnpm check:comments && pnpm test"

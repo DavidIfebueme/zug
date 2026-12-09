@@ -1,0 +1,53 @@
+export interface Config {
+  readonly port: number;
+  readonly endpoint: string;
+  readonly walletPath: string;
+  readonly walletKey: Uint8Array;
+  readonly mnemonic: Uint8Array;
+  readonly deepseekKey: string;
+  readonly model: string;
+  readonly webOrigin: string;
+  readonly baseFeeZat: bigint;
+  readonly feeInterval: number;
+  readonly graceBlocks: number;
+  readonly minSealedAttempts: number;
+  readonly releaseDelayMs: number;
+  readonly statePath: string;
+}
+
+function required(env: NodeJS.ProcessEnv, name: string): string {
+  const value = env[name];
+  if (value === undefined || value.length === 0) throw new Error(`Missing ${name}`);
+  return value;
+}
+
+function numberEnv(env: NodeJS.ProcessEnv, name: string, fallback: number): number {
+  const value = env[name];
+  if (value === undefined) return fallback;
+  const parsed = Number(value);
+  if (!Number.isSafeInteger(parsed)) throw new Error(`Invalid ${name}`);
+  return parsed;
+}
+
+export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
+  const walletKeyHex = env.ZUG_WALLET_KEY ?? "09".repeat(32);
+  if (!/^[0-9a-fA-F]{64}$/.test(walletKeyHex)) {
+    throw new Error("ZUG_WALLET_KEY must be 32 bytes in hex");
+  }
+  return {
+    port: numberEnv(env, "PORT", 8787),
+    endpoint: env.ZUG_ENDPOINT ?? "https://zaino.testnet.unsafe.zec.rocks:443",
+    walletPath: env.ZUG_WALLET_PATH ?? "/data/agent-wallet",
+    walletKey: Uint8Array.from(Buffer.from(walletKeyHex, "hex")),
+    mnemonic: new TextEncoder().encode(required(env, "ZUG_MNEMONIC")),
+    deepseekKey: required(env, "DEEPSEEK_API_KEY"),
+    model: env.ZUG_MODEL ?? "deepseek-flash",
+    webOrigin: env.WEB_ORIGIN ?? "*",
+    baseFeeZat: BigInt(env.ZUG_BASE_FEE_ZAT ?? "1000"),
+    feeInterval: numberEnv(env, "ZUG_FEE_INTERVAL", 10),
+    graceBlocks: numberEnv(env, "ZUG_GRACE_BLOCKS", 24),
+    minSealedAttempts: numberEnv(env, "ZUG_MIN_ATTEMPTS", 5),
+    releaseDelayMs: numberEnv(env, "ZUG_RELEASE_DELAY_MS", 0),
+    statePath: env.ZUG_STATE_PATH ?? "/data/state.json"
+  };
+}

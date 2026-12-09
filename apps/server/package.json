@@ -1,0 +1,16 @@
+{
+  "name": "@zug/server",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "tsx src/index.ts"
+  },
+  "dependencies": {
+    "@zcashlabs/zcash.js": "1.0.0-rc.1",
+    "@zug/core": "workspace:*",
+    "@zug/policy": "workspace:*",
+    "effect": "4.2.1",
+    "tsx": "4.23.15"
+  }
+}

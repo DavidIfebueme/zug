@@ -1,0 +1,20 @@
+FROM node:24.22.1-bookworm-slim
+
+WORKDIR /app
+
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends util-linux \
+  && rm -rf /var/lib/apt/lists/* \
+  && corepack enable
+
+COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
+COPY packages ./packages
+COPY apps/server ./apps/server
+COPY apps/web/package.json ./apps/web/package.json
+
+RUN pnpm install --frozen-lockfile --filter @zug/server...
+
+ENV NODE_ENV=production
+EXPOSE 8787
+
+CMD ["pnpm", "--filter", "@zug/server", "start"]

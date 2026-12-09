@@ -1,0 +1,134 @@
+import {
+  createLightClient,
+  createWalletClient,
+  type AccountId,
+  type AccountRecord,
+  type LightClient,
+  type WalletClient
+} from "@zcashlabs/zcash.js";
+import type { Config } from "./config.js";
+
+export interface WalletNote {
+  readonly txid: string;
+  readonly outputIndex: number;
+  readonly blockHeight: number;
+  readonly valueZat: bigint;
+  readonly address: string | null;
+  readonly memo: string;
+  readonly isChange: boolean | null;
+}
+
+export interface WalletHistory {
+  readonly txid: string;
+  readonly height: number;
+  readonly notes: readonly WalletNote[];
+}
+
+export class WalletService {
+  private sendQueue: Promise<void> = Promise.resolve();
+
+  private constructor(
+    private readonly wallet: WalletClient,
+    private readonly light: LightClient,
+    readonly accountId: AccountId,
+    readonly address: string
+  ) {}
+
+  static async open(config: Config): Promise<WalletService> {
+    const light = await createLightClient(config.endpoint, { network: "testnet" });
+    const wallet = await createWalletClient(config.endpoint, {
+      network: "testnet",
+      storage: {
+        kind: "node-filesystem",
+        path: config.walletPath,
+        encryptionKey: config.walletKey
+      }
+    });
+    await wallet.sync();
+    const accounts = await wallet.accounts.list();
+    const existing = accounts[0];
+    let account: AccountRecord;
+    if (existing === undefined) {
+      const created = await wallet.accounts.create({ mnemonic: config.mnemonic, name: "zug" });
+      account = created.account;
+      await wallet.accounts.attachSigner({ accountId: account.id, signer: created.signer });
+    } else {
+      account = existing;
+      const signer = await wallet.accounts.restoreSigner({
+        accountId: account.id,
+        mnemonic: config.mnemonic
+      });
+      await wallet.accounts.attachSigner({ accountId: account.id, signer });
+    }
+    const issued = await wallet.addresses.next({
+      accountId: account.id,
+      request: { format: "unified", transparent: "omit", sapling: "omit", ironwood: "require" }
+    });
+    return new WalletService(wallet, light, account.id, issued.address);
+  }
+
+  async sync(): Promise<void> {
+    await this.wallet.sync();
+  }
+
+  async tip(): Promise<number> {
+    const tip = await this.light.getTip();
+    return tip.height;
+  }
+
+  async balance(): Promise<{ readonly spendable: bigint; readonly total: bigint }> {
+    const balance = await this.wallet.getBalance({ accountId: this.accountId });
+    const amounts = balance.amounts;
+    if (amounts === null) return { spendable: 0n, total: 0n };
+    return {
+      spendable: amounts.ironwood.spendable,
+      total: amounts.ironwood.total
+    };
+  }
+
+  async history(limit = 100): Promise<readonly WalletHistory[]> {
+    const page = await this.wallet.getHistory({ accountId: this.accountId, limit });
+    const out: WalletHistory[] = [];
+    for (const item of page.items) {
+      if (item.minedHeight === null) continue;
+      const transaction = await this.wallet.getTransaction({ txid: item.txid });
+      if (transaction === null) continue;
+      const notes: WalletNote[] = [];
+      for (const output of transaction.outputs) {
+        if (output.value === null) continue;
+        if (output.memo.kind !== "text") continue;
+        notes.push({
+          txid: output.txid,
+          outputIndex: output.outputIndex,
+          blockHeight: item.minedHeight,
+          valueZat: output.value,
+          address: output.address,
+          memo: output.memo.text,
+          isChange: output.isChange
+        });
+      }
+      if (notes.length > 0) {
+        out.push({ txid: item.txid, height: item.minedHeight, notes });
+      }
+    }
+    return out;
+  }
+
+  async send(memo: string, amountZat: bigint, to: string, idempotencyKey: string): Promise<void> {
+    const task = this.sendQueue.then(async () => {
+      const payments = [{ to, amount: amountZat, memo: { text: memo } }] as const;
+      const proposal = await this.wallet.propose({
+        accountId: this.accountId,
+        payments,
+        idempotencyKey
+      });
+      await this.wallet.send({ proposal });
+    });
+    this.sendQueue = task.catch(() => undefined);
+    await task;
+  }
+
+  async close(): Promise<void> {
+    await this.wallet.close().catch(() => undefined);
+  }
+}
