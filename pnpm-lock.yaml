@@ -199,6 +199,12 @@ importers:
 
   packages/core: {}
 
+  packages/policy:
+    dependencies:
+      '@zug/core':
+        specifier: workspace:*
+        version: link:../core
+
   packages/wallet:
     dependencies:
       '@zcashlabs/zcash.js':
