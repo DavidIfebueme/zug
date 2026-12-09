@@ -7,9 +7,9 @@ import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
 
 const endpoint = process.env.ZUG_TESTNET_ENDPOINT ?? "https://zaino.testnet.unsafe.zec.rocks:443";
-const walletPath = process.env.ZUG_SPIKE_WALLET ?? "/tmp/zug-spike-wallet";
+const walletPath = process.env.ZUG_SPIKE_WALLET ?? "/home/david/.zug-wallet/spike2";
 const mnemonic =
-  "abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon abandon art";
+  "zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo zoo vote";
 const mnemonicBytes = new TextEncoder().encode(mnemonic);
 
 async function main(): Promise<void> {
@@ -21,7 +21,7 @@ async function main(): Promise<void> {
     storage: {
       kind: "node-filesystem",
       path: walletPath,
-      encryptionKey: new Uint8Array(32).fill(7)
+      encryptionKey: new Uint8Array(32).fill(9)
     }
   });
 
@@ -43,10 +43,6 @@ async function main(): Promise<void> {
       await wallet.accounts.attachSigner({ accountId: account.id, signer });
     }
 
-    const transparent = await wallet.addresses.next({
-      accountId: account.id,
-      request: { format: "transparent" }
-    });
     const ironwood = await wallet.addresses.next({
       accountId: account.id,
       request: { format: "unified", transparent: "omit", sapling: "omit", ironwood: "require" }
@@ -59,13 +55,11 @@ async function main(): Promise<void> {
         {
           tip: tip.height,
           accountId: account.id,
-          transparent: transparent.address,
           ironwood: ironwood.address,
           balance:
             amounts === null
               ? null
               : {
-                  transparentSpendable: amounts.transparent.regular.spendable.toString(),
                   saplingSpendable: amounts.sapling.spendable.toString(),
                   ironwoodSpendable: amounts.ironwood.spendable.toString(),
                   total: amounts.total.toString()
