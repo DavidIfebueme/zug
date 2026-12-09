@@ -98,9 +98,14 @@ async function step(config: Config, wallet: WalletService, store: StateStore): P
         body: note.memo.slice(RELEASE_PREFIX.length),
         createdAt: Date.now()
       });
-      if (season.payoutTxid === null) {
-        season = { ...season, payoutTxid: note.txid };
-      }
+      season = {
+        ...season,
+        status: "closed",
+        winningAttemptId: note.memo.slice(RELEASE_PREFIX.length),
+        payoutAddress: note.address,
+        payoutAmountZat: note.valueZat.toString(),
+        payoutTxid: note.txid
+      };
     }
   }
 

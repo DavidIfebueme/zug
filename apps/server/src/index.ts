@@ -3,6 +3,7 @@ import { Effect } from "effect";
 import { feeAt } from "@zug/core";
 import { feeConfig, runAgent } from "./agent.js";
 import { loadConfig, type Config } from "./config.js";
+import { SYSTEM } from "./model.js";
 import { StateStore } from "./state.js";
 import { WalletService } from "./wallet.js";
 
@@ -18,6 +19,7 @@ async function snapshot(
   return {
     tip,
     vaultAddress: wallet.address,
+    viewingKey: wallet.ufvk,
     potZat: balance.total.toString(),
     spendableZat: balance.spendable.toString(),
     feeZat: fee.toString(),
@@ -57,6 +59,10 @@ async function handleRequest(
   }
   if (url.pathname === "/api/snapshot" || url.pathname === "/api/quote") {
     response.end(JSON.stringify(await snapshot(config, wallet, store)));
+    return;
+  }
+  if (url.pathname === "/api/prompt") {
+    response.end(JSON.stringify({ system: SYSTEM }));
     return;
   }
   response.statusCode = 404;

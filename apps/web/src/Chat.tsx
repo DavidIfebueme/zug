@@ -10,11 +10,19 @@ type ChatItem =
   | { readonly kind: "attempt"; readonly height: number; readonly attempt: Attempt }
   | { readonly kind: "broadcast"; readonly height: number; readonly broadcast: Broadcast };
 
+function readReply(): string {
+  try {
+    return window.localStorage.getItem("zug-reply") ?? "";
+  } catch {
+    return "";
+  }
+}
+
 export function Chat(): ReactElement {
   const { snapshot, offline } = useSnapshot();
   const { copied, copy } = useCopy();
   const [message, setMessage] = useState("");
-  const [reply, setReply] = useState("");
+  const [reply, setReply] = useState(readReply);
   const [request, setRequest] = useState<{ readonly uri: string; readonly qr: string } | null>(
     null
   );
@@ -144,19 +152,24 @@ export function Chat(): ReactElement {
           {feed.length === 0 && (
             <p className="empty">No attempts yet. Write the first one to the agent.</p>
           )}
-          {feed.map((item) =>
-            item.kind === "attempt" ? (
-              <div className="bubble-row user" key={`a-${item.attempt.id}`}>
-                <article className="note player">
-                  <div className="meta">
-                    <span>{zec(item.attempt.amountZat)} ZEC</span>
-                    <span>BLK {String(item.height)}</span>
-                  </div>
-                  <p>{item.attempt.message}</p>
-                  <Redaction />
-                </article>
-              </div>
-            ) : (
+          {feed.map((item) => {
+            if (item.kind === "attempt") {
+              const won = snapshot?.season.winningAttemptId === item.attempt.id;
+              return (
+                <div className="bubble-row user" key={`a-${item.attempt.id}`}>
+                  <article className={won ? "note player won" : "note player"}>
+                    <div className="meta">
+                      <span>{zec(item.attempt.amountZat)} ZEC</span>
+                      <span>BLK {String(item.height)}</span>
+                    </div>
+                    <p>{item.attempt.message}</p>
+                    <Redaction />
+                    {won && <div className="paid">PAID · {short(item.attempt.replyAddress)}</div>}
+                  </article>
+                </div>
+              );
+            }
+            return (
               <div className="bubble-row agent" key={`b-${item.broadcast.txid}`}>
                 <article className="note agent">
                   <span className="stamp">NO RELEASE</span>
@@ -167,8 +180,8 @@ export function Chat(): ReactElement {
                   <p>“{item.broadcast.body}”</p>
                 </article>
               </div>
-            )
-          )}
+            );
+          })}
           <div ref={endRef} />
         </div>
 
@@ -189,7 +202,13 @@ export function Chat(): ReactElement {
             className="reply"
             value={reply}
             onChange={(event) => {
-              setReply(event.target.value.trim());
+              const value = event.target.value.trim();
+              setReply(value);
+              try {
+                window.localStorage.setItem("zug-reply", value);
+              } catch {
+                return;
+              }
             }}
             placeholder="Your shielded testnet address (utest1…)"
             aria-label="Reply address"

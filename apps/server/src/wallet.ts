@@ -1,9 +1,11 @@
 import {
   createLightClient,
   createWalletClient,
+  viewing,
   type AccountId,
   type AccountRecord,
   type LightClient,
+  type MemorySigner,
   type WalletClient
 } from "@zcashlabs/zcash.js";
 import type { Config } from "./config.js";
@@ -31,7 +33,8 @@ export class WalletService {
     private readonly wallet: WalletClient,
     private readonly light: LightClient,
     readonly accountId: AccountId,
-    readonly address: string
+    readonly address: string,
+    readonly ufvk: string
   ) {}
 
   static async open(config: Config): Promise<WalletService> {
@@ -48,18 +51,31 @@ export class WalletService {
     const accounts = await wallet.accounts.list();
     const existing = accounts[0];
     let account: AccountRecord;
+    let signer: MemorySigner;
     if (existing === undefined) {
       const created = await wallet.accounts.create({ mnemonic: config.mnemonic, name: "zug" });
       account = created.account;
-      await wallet.accounts.attachSigner({ accountId: account.id, signer: created.signer });
+      signer = created.signer;
     } else {
       account = existing;
-      const signer = await wallet.accounts.restoreSigner({
+      signer = await wallet.accounts.restoreSigner({
         accountId: account.id,
         mnemonic: config.mnemonic
       });
-      await wallet.accounts.attachSigner({ accountId: account.id, signer });
     }
+    await wallet.accounts.attachSigner({ accountId: account.id, signer });
+    const accountIndex = account.accountIndex;
+    if (accountIndex === null) throw new Error("Account has no derivation index");
+    const descriptor = await signer.getAccount({
+      network: wallet.network,
+      selector: { kind: "derived", accountIndex }
+    });
+    const ufvk = await viewing.export({
+      account: descriptor,
+      format: "ufvk",
+      acknowledge: "discloses-viewing-authority"
+    });
+    await descriptor.viewing.dispose();
     const request = {
       format: "unified",
       transparent: "omit",
@@ -69,7 +85,7 @@ export class WalletService {
     const current = await wallet.addresses.current({ accountId: account.id, request });
     const address =
       current ?? (await wallet.addresses.next({ accountId: account.id, request })).address;
-    return new WalletService(wallet, light, account.id, address);
+    return new WalletService(wallet, light, account.id, address, ufvk);
   }
 
   async sync(): Promise<void> {

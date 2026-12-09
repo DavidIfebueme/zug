@@ -28,6 +28,7 @@ export interface Season {
 export interface Snapshot {
   readonly tip: number;
   readonly vaultAddress: string;
+  readonly viewingKey: string;
   readonly potZat: string;
   readonly spendableZat: string;
   readonly feeZat: string;

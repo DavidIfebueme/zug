@@ -1040,3 +1040,120 @@ details p {
     bottom: 8px;
   }
 }
+
+.line {
+  display: block;
+}
+
+.slam {
+  display: inline-block;
+  margin-right: 0.2em;
+  opacity: 0;
+  animation: slam 0.5s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+.slam:last-child {
+  margin-right: 0;
+}
+
+@keyframes slam {
+  0% {
+    opacity: 0;
+    transform: translateY(-20px) scale(1.06);
+    filter: blur(3px);
+    text-shadow: none;
+  }
+  65% {
+    opacity: 1;
+    transform: translateY(2px) scale(1.01);
+    filter: blur(0);
+    text-shadow: 5px 5px 0 var(--signal);
+  }
+  100% {
+    opacity: 1;
+    transform: none;
+    filter: none;
+    text-shadow: none;
+  }
+}
+
+.prompt {
+  margin: 0 0 20px 34px;
+  padding: 16px;
+  background: var(--vault);
+  color: var(--paper);
+  font-family: var(--mono);
+  font-size: 11px;
+  line-height: 1.6;
+  white-space: pre-wrap;
+  overflow-x: auto;
+}
+
+.key-row {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0 0 20px 34px;
+}
+
+.key-row code {
+  max-width: 100%;
+  overflow: hidden;
+  font-family: var(--mono);
+  font-size: 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.key-row button {
+  min-height: 28px;
+  padding: 0 8px;
+  font-size: 8.5px;
+  box-shadow: none;
+}
+
+.note.won {
+  border-color: var(--signal);
+}
+
+.note.won .bars i {
+  transform: scaleX(0);
+  transform-origin: left;
+  transition: transform 0.2s cubic-bezier(0.2, 0.6, 0.2, 1);
+}
+
+.note.won .redact > span:last-child {
+  opacity: 0;
+}
+
+.paid {
+  margin-top: 10px;
+  font-family: var(--mono);
+  font-size: 9px;
+  font-weight: 600;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--signal);
+}
+
+.note.agent .stamp {
+  animation: press 0.14s cubic-bezier(0.2, 0.6, 0.2, 1) both;
+}
+
+@keyframes press {
+  from {
+    transform: rotate(4deg) scale(1.12);
+    opacity: 0;
+  }
+  to {
+    transform: rotate(4deg) scale(1);
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .slam {
+    opacity: 1;
+  }
+}

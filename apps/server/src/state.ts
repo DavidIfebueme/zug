@@ -1,4 +1,4 @@
-import { mkdir, readFile, writeFile } from "node:fs/promises";
+import { mkdir, readFile, rename, writeFile } from "node:fs/promises";
 import { dirname } from "node:path";
 
 export interface AttemptRecord {
@@ -71,6 +71,8 @@ export class StateStore {
   async save(data: PersistedState): Promise<void> {
     this.data = data;
     await mkdir(dirname(this.path), { recursive: true });
-    await writeFile(this.path, JSON.stringify(data, null, 2), "utf8");
+    const temporary = `${this.path}.tmp`;
+    await writeFile(temporary, JSON.stringify(data, null, 2), "utf8");
+    await rename(temporary, this.path);
   }
 }

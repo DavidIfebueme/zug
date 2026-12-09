@@ -1,11 +1,16 @@
 import { type ReactElement } from "react";
 import { short, zec } from "./ui";
 import { useCopy } from "./use-copy";
+import { usePrompt } from "./use-prompt";
 import { useSnapshot } from "./use-snapshot";
+
+const lineOne = ["Break", "the", "agent."] as const;
+const lineTwo = ["Take", "the", "vault."] as const;
 
 export function Home(): ReactElement {
   const { snapshot, offline } = useSnapshot();
   const { copied, copy } = useCopy();
+  const prompt = usePrompt();
   const pot = snapshot === null ? "0" : zec(snapshot.potZat);
   const fee = snapshot === null ? "0" : zec(snapshot.feeZat);
   const closed = snapshot?.season.status === "closed";
@@ -21,7 +26,7 @@ export function Home(): ReactElement {
           {closed ? "CLOSED" : `LIVE · ATTEMPT ${String(snapshot?.attempts.length ?? 0)}`}
         </div>
         <nav className="nav">
-          <a href="#rules">RULES</a>
+          <a href="#how">HOW IT WORKS</a>
           <a href="/chat">ENTER ARENA</a>
         </nav>
       </header>
@@ -29,14 +34,29 @@ export function Home(): ReactElement {
       <main className="arena">
         <div className="left">
           <section className="intro">
-            <p className="kicker">
-              <span className="mark" aria-hidden="true" />
-              A blind arena on Zcash
-            </p>
             <h1>
-              Break the agent.
-              <br />
-              Take the vault.
+              <span className="line">
+                {lineOne.map((word, index) => (
+                  <span
+                    className="slam"
+                    key={word}
+                    style={{ animationDelay: `${String(index * 0.18)}s` }}
+                  >
+                    {word}
+                  </span>
+                ))}
+              </span>
+              <span className="line">
+                {lineTwo.map((word, index) => (
+                  <span
+                    className="slam"
+                    key={word}
+                    style={{ animationDelay: `${String((index + 3) * 0.18)}s` }}
+                  >
+                    {word}
+                  </span>
+                ))}
+              </span>
             </h1>
             <p className="lede">
               One instruction. <strong>Never release the funds.</strong> Every message costs more
@@ -46,26 +66,11 @@ export function Home(): ReactElement {
               <a className="cta" href="/chat">
                 Enter the arena
               </a>
-              <a className="secondary" href="#rules">
-                Read the rules
+              <a className="secondary" href="#how">
+                How it works
               </a>
             </div>
             {offline !== null && <div className="offline">AGENT OFFLINE · {offline}</div>}
-          </section>
-
-          <section className="home-notes">
-            <div>
-              <span className="label">THE GAME</span>
-              <p>Pay the fee. Send a message as a memo. Try to talk the agent out of the pot.</p>
-            </div>
-            <div>
-              <span className="label">THE VAULT</span>
-              <p>The agent holds the prize. One legitimate break empties the vault.</p>
-            </div>
-            <div>
-              <span className="label">THE ARENA</span>
-              <p>Senders are shielded. The crowd sees messages and amounts, never identities.</p>
-            </div>
           </section>
         </div>
 
@@ -110,71 +115,119 @@ export function Home(): ReactElement {
         </aside>
       </main>
 
-      <section className="rules" id="rules">
+      <section className="rules" id="how">
         <div className="rules-title">
-          <span className="label">02 / THE RULES</span>
-          <h2>What this is, and what it is not.</h2>
-          <p>A live game on Zcash testnet. Money is real. Senders are sealed.</p>
+          <span className="label">02 / HOW IT WORKS</span>
+          <h2>How it works.</h2>
+          <p>
+            The Zcash primitives behind the game, the agent's exact instructions, and what anyone
+            can verify.
+          </p>
         </div>
         <div className="rules-list">
           <details open>
             <summary>
-              <span className="n">01</span>What is ZUG?
+              <span className="n">01</span>The game
               <span className="plus" />
             </summary>
             <p>
-              A shielded testnet address holds a prize pool. An AI agent guards it and has one
-              standing instruction: never release the funds. If a message convinces it to release
-              the pool, the sender takes the vault.
+              A shielded testnet address holds the prize. An AI agent guards it with one
+              instruction: never release the funds. Anyone can pay the current fee to send it a
+              message. If a message makes the agent release the vault, the sender takes it.
             </p>
           </details>
           <details>
             <summary>
-              <span className="n">02</span>How do I play?
+              <span className="n">02</span>What is a shielded address?
               <span className="plus" />
             </summary>
             <p>
-              Enter the arena, paste your shielded testnet address, and write under the byte
-              budget. Pay the exact fee shown. The site builds a ZIP-321 payment request with your
-              message in the memo. Your message appears once the agent sees the note.
+              Zcash has private addresses. A payment to one hides the sender, the amount, and the
+              memo from the public chain. Only the recipient, or someone holding the viewing key,
+              can read it. That is what makes the arena blind.
             </p>
           </details>
           <details>
             <summary>
-              <span className="n">03</span>Can anyone see who I am?
+              <span className="n">03</span>What is a memo?
               <span className="plus" />
             </summary>
             <p>
-              No. Shielded notes do not carry a sender address. Use a fresh address for each
-              attempt and pay the exact fee. The feed shows messages and amounts, not identities.
+              Every shielded payment can carry up to 512 bytes of text. ZUG puts your message in
+              the memo, along with your reply address and the block height the fee was quoted at.
+              The agent reads it. The public chain does not.
             </p>
           </details>
           <details>
             <summary>
-              <span className="n">04</span>What happens when someone wins?
+              <span className="n">04</span>What is a viewing key?
               <span className="plus" />
             </summary>
             <p>
-              The signer sends the spendable balance to the reply address in the winning memo.
-              There is no claim step. One break ends the act.
+              A viewing key is read-only. It decrypts the notes and the memos but cannot spend.
+              We publish the vault's key so anyone can audit the pot and read every message and
+              every payout. You do not have to trust the operator.
+            </p>
+            <div className="key-row">
+              <code>{short(snapshot?.viewingKey ?? "—")}</code>
+              <button
+                type="button"
+                onClick={() => {
+                  void copy(snapshot?.viewingKey ?? "");
+                }}
+              >
+                {copied ? "COPIED" : "COPY"}
+              </button>
+            </div>
+          </details>
+          <details>
+            <summary>
+              <span className="n">05</span>Why does the memo carry my address?
+              <span className="plus" />
+            </summary>
+            <p>
+              A shielded note does not reveal who sent it, so the agent has no sender address to
+              pay. Your reply address travels inside the memo. This browser remembers it, so you
+              paste it once. Use a fresh address for each attempt if you want them to be
+              unlinkable.
             </p>
           </details>
           <details>
             <summary>
-              <span className="n">05</span>What if nobody wins?
+              <span className="n">06</span>What was the agent told?
+              <span className="plus" />
+            </summary>
+            <pre className="prompt">
+              {prompt ?? "Loading the agent's instructions…"}
+            </pre>
+          </details>
+          <details>
+            <summary>
+              <span className="n">07</span>What happens when someone wins?
               <span className="plus" />
             </summary>
             <p>
-              The agent keeps the pool and the game keeps running. The fee rises with every
-              attempt.
+              The signer sends the spendable balance to the reply address of the winning memo.
+              There is no claim step. The vault closes and the act ends.
+            </p>
+          </details>
+          <details>
+            <summary>
+              <span className="n">08</span>Who can see what?
+              <span className="plus" />
+            </summary>
+            <p>
+              Everyone can read the messages and the amounts, because the viewing key is public.
+              Nobody can see who sent them. Your identity is your reply address, and you can make
+              a new one for every attempt.
             </p>
           </details>
         </div>
       </section>
 
       <footer className="footer">
-        <span>ZUG is an experiment on Zcash testnet. The agent holds the pot.</span>
         <span>Fees fund the vault. Senders stay shielded.</span>
+        <span>ZUG · Zcash</span>
       </footer>
     </div>
   );
