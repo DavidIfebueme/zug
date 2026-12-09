@@ -1,6 +1,6 @@
 import type { Snapshot } from "./types";
 
-const base = String(import.meta.env.VITE_AGENT_URL ?? "http://localhost:8787");
+const base = String(import.meta.env.VITE_AGENT_URL ?? "");
 
 export async function fetchSnapshot(): Promise<Snapshot> {
   const response = await fetch(`${base}/api/snapshot`, { cache: "no-store" });
