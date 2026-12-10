@@ -1,0 +1,13 @@
+node_modules
+**/node_modules
+dist
+**/dist
+.vercel
+**/.vercel
+.git
+.gitignore
+.local
+.env
+.env.*
+coverage
+*.log

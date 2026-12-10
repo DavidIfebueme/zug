@@ -13,6 +13,7 @@ export interface Config {
   readonly minSealedAttempts: number;
   readonly releaseDelayMs: number;
   readonly statePath: string;
+  readonly webDir: string;
 }
 
 function required(env: NodeJS.ProcessEnv, name: string): string {
@@ -48,6 +49,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     graceBlocks: numberEnv(env, "ZUG_GRACE_BLOCKS", 24),
     minSealedAttempts: numberEnv(env, "ZUG_MIN_ATTEMPTS", 5),
     releaseDelayMs: numberEnv(env, "ZUG_RELEASE_DELAY_MS", 0),
-    statePath: env.ZUG_STATE_PATH ?? "/data/state.json"
+    statePath: env.ZUG_STATE_PATH ?? "/data/state.json",
+    webDir: env.ZUG_WEB_DIR ?? "/app/apps/web/dist"
   };
 }

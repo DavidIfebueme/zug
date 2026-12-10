@@ -1,4 +1,6 @@
+import { readFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
+import { extname, resolve, sep } from "node:path";
 import { Effect } from "effect";
 import { feeAt } from "@zug/core";
 import { feeConfig, runAgent } from "./agent.js";
@@ -6,6 +8,82 @@ import { loadConfig, type Config } from "./config.js";
 import { SYSTEM } from "./model.js";
 import { StateStore } from "./state.js";
 import { WalletService } from "./wallet.js";
+
+interface WebAssets {
+  readonly root: string;
+  readonly index: Buffer;
+}
+
+const contentTypes: Record<string, string> = {
+  ".css": "text/css; charset=utf-8",
+  ".html": "text/html; charset=utf-8",
+  ".ico": "image/x-icon",
+  ".jpg": "image/jpeg",
+  ".js": "text/javascript; charset=utf-8",
+  ".json": "application/json",
+  ".map": "application/json",
+  ".png": "image/png",
+  ".svg": "image/svg+xml",
+  ".txt": "text/plain; charset=utf-8",
+  ".webp": "image/webp",
+  ".woff2": "font/woff2"
+};
+
+async function loadWeb(dir: string): Promise<WebAssets | null> {
+  try {
+    return { root: resolve(dir), index: await readFile(resolve(dir, "index.html")) };
+  } catch {
+    return null;
+  }
+}
+
+async function serveWeb(
+  web: WebAssets,
+  pathname: string,
+  method: string | undefined,
+  response: ServerResponse
+): Promise<void> {
+  if (method !== "GET" && method !== "HEAD") {
+    response.statusCode = 404;
+    response.end();
+    return;
+  }
+  let decoded: string;
+  try {
+    decoded = decodeURIComponent(pathname);
+  } catch {
+    response.statusCode = 400;
+    response.end();
+    return;
+  }
+  const target = resolve(web.root, `.${decoded}`);
+  const inside = target === web.root || target.startsWith(web.root + sep);
+  if (!inside) {
+    response.statusCode = 404;
+    response.end();
+    return;
+  }
+  const asset = target !== web.root && extname(target).length > 0;
+  let body = web.index;
+  let served = "index.html";
+  if (asset) {
+    try {
+      body = await readFile(target);
+      served = target;
+    } catch {
+      response.statusCode = 404;
+      response.end();
+      return;
+    }
+  }
+  response.statusCode = 200;
+  response.setHeader("content-type", contentTypes[extname(served)] ?? "application/octet-stream");
+  response.setHeader(
+    "cache-control",
+    served.includes(`${sep}assets${sep}`) ? "public, max-age=31536000, immutable" : "no-cache"
+  );
+  response.end(method === "HEAD" ? undefined : body);
+}
 
 async function snapshot(
   config: Config,
@@ -58,7 +136,8 @@ async function handleRequest(
   response: ServerResponse,
   config: Config,
   wallet: WalletService,
-  store: StateStore
+  store: StateStore,
+  web: WebAssets | null
 ): Promise<void> {
   response.setHeader("Access-Control-Allow-Origin", config.webOrigin);
   response.setHeader("Access-Control-Allow-Methods", "GET, OPTIONS");
@@ -69,6 +148,11 @@ async function handleRequest(
     return;
   }
   const url = new URL(request.url ?? "/", "http://localhost");
+  const api = url.pathname === "/health" || url.pathname.startsWith("/api/");
+  if (!api && web !== null) {
+    await serveWeb(web, url.pathname, request.method, response);
+    return;
+  }
   const forwarded = request.headers["x-forwarded-for"];
   const ip =
     (Array.isArray(forwarded) ? forwarded[0] : forwarded)?.split(",")[0]?.trim() ??
@@ -110,11 +194,13 @@ async function handleRequest(
 const config = loadConfig();
 const wallet = await WalletService.open(config);
 const store = await StateStore.load(config.statePath);
+const web = await loadWeb(config.webDir);
+if (web === null) console.log(`zug web assets missing at ${config.webDir}`);
 
 Effect.runFork(runAgent(config, wallet, store));
 
 const server = createServer((request, response) => {
-  handleRequest(request, response, config, wallet, store).catch((error: unknown) => {
+  handleRequest(request, response, config, wallet, store, web).catch((error: unknown) => {
     console.error(error);
     if (!response.headersSent) {
       response.statusCode = 500;
