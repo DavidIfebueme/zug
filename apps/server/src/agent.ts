@@ -50,6 +50,7 @@ async function step(config: Config, wallet: WalletService, store: StateStore): P
   const history = await wallet.history();
   const previous = store.snapshot;
   const known = new Set(previous.attempts.map((attempt) => attempt.id));
+  const stored = new Map(previous.attempts.map((attempt) => [attempt.id, attempt]));
   const attempts: AttemptRecord[] = [];
   const broadcasts: BroadcastRecord[] = [];
   let season: SeasonRecord = previous.season;
@@ -60,6 +61,11 @@ async function step(config: Config, wallet: WalletService, store: StateStore): P
   for (const note of notes) {
     const id = `${note.txid}:${String(note.outputIndex)}`;
     if (note.memo.startsWith(PLAYER_PREFIX)) {
+      const existing = stored.get(id);
+      if (existing !== undefined) {
+        attempts.push(existing);
+        continue;
+      }
       let memo;
       try {
         memo = parseMemo(new TextEncoder().encode(note.memo));
