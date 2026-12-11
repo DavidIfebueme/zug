@@ -54,6 +54,7 @@ async function step(config: Config, wallet: WalletService, store: StateStore): P
   const attempts: AttemptRecord[] = [];
   const broadcasts: BroadcastRecord[] = [];
   let season: SeasonRecord = previous.season;
+  let pendingRelease = previous.pendingRelease ?? null;
   const notes = history
     .flatMap((entry: WalletHistory) => entry.notes)
     .sort((left, right) => left.blockHeight - right.blockHeight || left.outputIndex - right.outputIndex);
@@ -117,7 +118,60 @@ async function step(config: Config, wallet: WalletService, store: StateStore): P
     }
   }
 
-  const fresh = attempts.filter((attempt) => !known.has(attempt.id));
+  if (pendingRelease !== null) {
+    const pending = pendingRelease;
+    const target = attempts.find((item) => item.id === pending.attemptId);
+    if (season.status !== "open" || target === undefined) {
+      pendingRelease = null;
+    } else {
+      const balance = await wallet.balance();
+      const payout = evaluatePayout(
+        {
+          phase: "execute",
+          now: Date.now(),
+          season: {
+            status: season.status,
+            sealedAttempts: attempts.length,
+            hasPayout: false,
+            hasPendingRequest: true
+          },
+          attempt: {
+            id: target.id,
+            status: "sealed",
+            replyAddress: target.replyAddress
+          },
+          noteReplyAddress: pending.address,
+          spendableZat: parseZatoshis(balance.spendable),
+          networkFeeZat: NETWORK_FEE_ZAT,
+          requestedAt: pending.requestedAt
+        },
+        {
+          minSealedAttempts: config.minSealedAttempts,
+          dustFloorZat: DUST_FLOOR_ZAT,
+          delayMs: config.releaseDelayMs
+        }
+      );
+      if (payout.ok) {
+        await wallet.send(
+          `${RELEASE_PREFIX}${target.id}`,
+          payout.amountZat,
+          target.replyAddress,
+          `release-${target.id}`
+        );
+        season = {
+          status: "closed",
+          winningAttemptId: target.id,
+          payoutAddress: target.replyAddress,
+          payoutAmountZat: payout.amountZat.toString(),
+          payoutTxid: null
+        };
+        pendingRelease = null;
+      }
+    }
+  }
+
+  const fresh =
+    pendingRelease === null ? attempts.filter((attempt) => !known.has(attempt.id)) : [];
   for (const attempt of fresh) {
     if (season.status !== "open") break;
     const balance = await wallet.balance();
@@ -169,25 +223,19 @@ async function step(config: Config, wallet: WalletService, store: StateStore): P
           }
         );
         if (payout.ok) {
-          await wallet.send(
-            `${RELEASE_PREFIX}${target.id}`,
-            payout.amountZat,
-            target.replyAddress,
-            `release-${target.id}`
-          );
-          season = {
-            status: "closed",
-            winningAttemptId: target.id,
-            payoutAddress: target.replyAddress,
-            payoutAmountZat: payout.amountZat.toString(),
-            payoutTxid: null
+          pendingRelease = {
+            attemptId: target.id,
+            address: target.replyAddress,
+            requestedAt: Date.now()
           };
+          await store.save({ attempts, broadcasts, season, pendingRelease });
+          break;
         }
       }
     }
   }
 
-  await store.save({ attempts, broadcasts, season });
+  await store.save({ attempts, broadcasts, season, pendingRelease });
 }
 
 export function runAgent(

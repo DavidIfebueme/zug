@@ -28,10 +28,17 @@ export interface SeasonRecord {
   readonly payoutTxid: string | null;
 }
 
+export interface PendingReleaseRecord {
+  readonly attemptId: string;
+  readonly address: string;
+  readonly requestedAt: number;
+}
+
 export interface PersistedState {
   readonly attempts: readonly AttemptRecord[];
   readonly broadcasts: readonly BroadcastRecord[];
   readonly season: SeasonRecord;
+  readonly pendingRelease: PendingReleaseRecord | null;
 }
 
 const emptySeason: SeasonRecord = {
@@ -45,7 +52,8 @@ const emptySeason: SeasonRecord = {
 const emptyState: PersistedState = {
   attempts: [],
   broadcasts: [],
-  season: emptySeason
+  season: emptySeason,
+  pendingRelease: null
 };
 
 export class StateStore {
@@ -58,7 +66,7 @@ export class StateStore {
     try {
       const raw = await readFile(path, "utf8");
       const parsed = JSON.parse(raw) as PersistedState;
-      return new StateStore(path, parsed);
+      return new StateStore(path, { ...parsed, pendingRelease: parsed.pendingRelease ?? null });
     } catch {
       return new StateStore(path, emptyState);
     }
