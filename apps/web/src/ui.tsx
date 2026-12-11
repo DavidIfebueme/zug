@@ -23,3 +23,44 @@ export function Redaction(): ReactElement {
     </div>
   );
 }
+
+export type ToastTone = "info" | "success" | "error" | "payout";
+
+export interface Toast {
+  readonly id: string;
+  readonly tone: ToastTone;
+  readonly title: string;
+  readonly body?: string;
+  readonly action?: { readonly label: string; readonly run: () => void };
+  readonly dismiss?: () => void;
+}
+
+export function Toasts({
+  items
+}: {
+  readonly items: readonly Toast[];
+}): ReactElement | null {
+  if (items.length === 0) return null;
+  return (
+    <div className="toasts" aria-live="polite">
+      {items.map((toast) => (
+        <div className={`toast ${toast.tone}`} key={toast.id} role="status">
+          <div className="toast-head">
+            <span>{toast.title}</span>
+            {toast.dismiss !== undefined && (
+              <button type="button" aria-label="Dismiss notification" onClick={toast.dismiss}>
+                ×
+              </button>
+            )}
+          </div>
+          {toast.body !== undefined && <p>{toast.body}</p>}
+          {toast.action !== undefined && (
+            <button type="button" className="toast-action" onClick={toast.action.run}>
+              {toast.action.label}
+            </button>
+          )}
+        </div>
+      ))}
+    </div>
+  );
+}

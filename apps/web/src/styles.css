@@ -241,8 +241,8 @@ h1 {
 
 .note {
   position: relative;
-  margin-top: 14px;
-  padding: 18px 20px 16px;
+  margin-top: 10px;
+  padding: 12px 14px 10px;
   background: var(--paper-hi);
   border: 1px solid var(--ink);
   animation: print 0.18s cubic-bezier(0.2, 0.7, 0.2, 1) both;
@@ -258,7 +258,7 @@ h1 {
 }
 
 .note.agent {
-  padding: 22px 24px 20px;
+  padding: 12px 14px 10px;
   background: var(--vault);
   color: var(--paper);
   border-top: 2px solid var(--brass);
@@ -268,16 +268,16 @@ h1 {
   display: flex;
   align-items: center;
   gap: 12px;
-  margin-bottom: 12px;
+  margin-bottom: 8px;
   font-family: var(--mono);
-  font-size: 10px;
+  font-size: 9px;
   letter-spacing: 0.06em;
   text-transform: uppercase;
   color: var(--moss);
 }
 
 .note.agent .meta {
-  padding-right: 92px;
+  padding-right: 64px;
   color: rgba(242, 238, 227, 0.55);
 }
 
@@ -288,23 +288,23 @@ h1 {
 .note p {
   max-width: 36em;
   margin: 0;
-  font-size: 17px;
-  line-height: 1.5;
+  font-size: 15px;
+  line-height: 1.45;
 }
 
 .note.agent p {
   max-width: 32em;
-  font-size: 19px;
-  line-height: 1.48;
+  font-size: 16px;
+  line-height: 1.45;
 }
 
 .stamp {
   position: absolute;
-  top: 16px;
-  right: 18px;
-  padding: 6px 7px;
+  top: 10px;
+  right: 10px;
+  padding: 4px 5px;
   font-family: var(--mono);
-  font-size: 8.5px;
+  font-size: 7.5px;
   font-weight: 600;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -316,12 +316,12 @@ h1 {
 .redact {
   display: flex;
   align-items: center;
-  gap: 10px;
-  margin-top: 16px;
-  padding-top: 12px;
+  gap: 8px;
+  margin-top: 10px;
+  padding-top: 8px;
   border-top: 1px dashed var(--fog);
   font-family: var(--mono);
-  font-size: 9px;
+  font-size: 8.5px;
   font-weight: 500;
   letter-spacing: 0.16em;
   text-transform: uppercase;
@@ -346,7 +346,7 @@ h1 {
 }
 
 .composer {
-  margin-top: 28px;
+  margin-top: 18px;
   background: var(--paper-hi);
   border: 1px solid var(--ink);
   box-shadow: 4px 4px 0 var(--ink);
@@ -357,10 +357,10 @@ h1 {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  padding: 12px 16px;
+  gap: 12px;
+  padding: 8px 12px;
   font-family: var(--mono);
-  font-size: 10px;
+  font-size: 9.5px;
   font-weight: 500;
   letter-spacing: 0.09em;
   text-transform: uppercase;
@@ -386,12 +386,12 @@ h1 {
 .reply {
   display: block;
   width: 100%;
-  padding: 14px 16px 12px;
+  padding: 9px 12px;
   border: 0;
   border-bottom: 1px solid var(--fog);
   background: transparent;
   font-family: var(--mono);
-  font-size: 11px;
+  font-size: 10.5px;
   color: var(--ink);
 }
 
@@ -402,13 +402,13 @@ h1 {
 textarea {
   display: block;
   width: 100%;
-  min-height: 104px;
-  padding: 16px;
+  min-height: 68px;
+  padding: 10px 12px;
   border: 0;
   background: transparent;
   resize: vertical;
   font-family: var(--sans);
-  font-size: 16px;
+  font-size: 15px;
   line-height: 1.5;
   color: var(--ink);
 }
@@ -460,15 +460,15 @@ button:disabled {
 
 .hint {
   margin: 0;
-  padding: 11px 16px;
+  padding: 7px 12px;
   border-top: 1px dashed var(--fog);
-  font-size: 12.5px;
+  font-size: 12px;
   color: var(--moss);
 }
 
 .error {
   margin: 0;
-  padding: 11px 16px;
+  padding: 7px 12px;
   border-top: 1px solid var(--signal);
   font-family: var(--mono);
   font-size: 10px;
@@ -928,10 +928,10 @@ details p {
   display: flex;
   flex-wrap: wrap;
   align-items: flex-end;
-  gap: 20px 32px;
+  gap: 12px 24px;
   max-width: 900px;
   margin: 0 auto;
-  padding: 14px 20px;
+  padding: 10px 20px;
   border-bottom: 1px solid var(--ink);
 }
 
@@ -951,7 +951,7 @@ details p {
 .chat-stats b,
 .chat-stats code {
   font-family: var(--mono);
-  font-size: 12.5px;
+  font-size: 12px;
   font-weight: 500;
   color: var(--ink);
 }
@@ -960,23 +960,20 @@ details p {
   font-size: 11px;
 }
 
-.chat-shell > .payout,
-.chat-shell > .offline {
-  max-width: 900px;
-  margin-left: auto;
-  margin-right: auto;
-}
-
 .chat {
   max-width: 900px;
   margin: 0 auto;
-  padding: 24px 20px 40px;
+  padding: 16px 20px 28px;
 }
 
 .chat-feed {
   display: flex;
   flex-direction: column;
-  gap: 16px;
+  gap: 10px;
+}
+
+.feed-end {
+  scroll-margin-bottom: 230px;
 }
 
 .bubble-row {
@@ -992,7 +989,7 @@ details p {
 }
 
 .bubble-row .note {
-  max-width: 78%;
+  max-width: 76%;
   margin-top: 0;
 }
 
@@ -1006,9 +1003,9 @@ details p {
 
 .chat-composer {
   position: sticky;
-  bottom: 16px;
+  bottom: 10px;
   z-index: 5;
-  margin-top: 28px;
+  margin-top: 18px;
 }
 
 @media (max-width: 960px) {
@@ -1020,8 +1017,8 @@ details p {
 
 @media (max-width: 640px) {
   .chat-stats {
-    gap: 14px 20px;
-    padding: 12px 20px;
+    gap: 12px 20px;
+    padding: 10px 16px;
   }
 
   .chat-stats div:nth-child(5) {
@@ -1029,15 +1026,19 @@ details p {
   }
 
   .chat {
-    padding: 20px 16px 32px;
+    padding: 14px 12px 24px;
   }
 
   .bubble-row .note {
-    max-width: 88%;
+    max-width: 90%;
+  }
+
+  .chat-composer .hint {
+    display: none;
   }
 
   .chat-composer {
-    bottom: 8px;
+    bottom: 6px;
   }
 }
 
@@ -1168,7 +1169,7 @@ details p {
 
 .field-error {
   margin: 0;
-  padding: 8px 16px 10px;
+  padding: 6px 12px 8px;
   border-bottom: 1px solid var(--fog);
   font-family: var(--mono);
   font-size: 9.5px;
@@ -1176,64 +1177,124 @@ details p {
   color: var(--signal);
 }
 
-.pending-panel {
+.toasts {
+  position: fixed;
+  top: 16px;
+  right: 16px;
+  z-index: 60;
   display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 16px;
-  max-width: 900px;
-  margin: 16px auto 0;
-  padding: 14px 16px;
-  background: var(--vault);
-  color: var(--paper);
+  flex-direction: column;
+  gap: 8px;
+  width: min(340px, calc(100vw - 24px));
+  pointer-events: none;
+}
+
+.toast {
+  pointer-events: auto;
+  padding: 10px 12px;
+  background: var(--paper-hi);
   border: 1px solid var(--ink);
+  border-left: 3px solid var(--moss);
+  box-shadow: 4px 4px 0 rgba(18, 22, 15, 0.14);
+  animation: toast-in 0.18s ease-out both;
 }
 
-.pending-panel .label {
-  color: var(--brass);
+.toast.success {
+  border-left-color: var(--brass);
 }
 
-.pending-panel p {
-  margin: 4px 0 0;
-  font-size: 13px;
-  color: rgba(242, 238, 227, 0.62);
+.toast.error {
+  border-left-color: var(--signal);
 }
 
-.pending-panel button {
-  min-height: 32px;
-  padding: 0 10px;
-  font-size: 9px;
-  background: transparent;
-  color: var(--paper);
-  border-color: rgba(242, 238, 227, 0.4);
-  box-shadow: none;
+.toast.payout {
+  border-left-color: var(--ink);
+  background: var(--brass);
 }
 
-.sealed-banner {
+.toast-head {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
-  max-width: 900px;
-  margin: 16px auto 0;
-  padding: 12px 16px;
-  background: var(--brass);
-  color: var(--ink);
+  gap: 8px;
   font-family: var(--mono);
-  font-size: 10px;
-  font-weight: 500;
-  letter-spacing: 0.08em;
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.1em;
   text-transform: uppercase;
 }
 
-.sealed-banner button {
-  min-height: 28px;
-  padding: 0 8px;
-  font-size: 8.5px;
+.toast-head button {
+  min-height: 0;
+  padding: 0 2px;
   background: transparent;
-  color: var(--ink);
-  border-color: var(--ink);
+  border: 0;
   box-shadow: none;
+  color: var(--moss);
+  font-size: 15px;
+  line-height: 1;
+}
+
+.toast-head button:hover:not(:disabled) {
+  background: transparent;
+  transform: none;
+  box-shadow: none;
+  color: var(--ink);
+}
+
+.toast p {
+  margin: 6px 0 0;
+  font-size: 13px;
+  line-height: 1.4;
+  color: var(--ink-soft);
+}
+
+.toast.payout p {
+  color: var(--ink);
+}
+
+.toast-action {
+  margin-top: 8px;
+  min-height: 28px;
+  padding: 0 10px;
+  font-size: 9px;
+  box-shadow: 2px 2px 0 var(--ink);
+}
+
+@keyframes toast-in {
+  from {
+    opacity: 0;
+    transform: translateY(-8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.spinner {
+  width: 12px;
+  height: 12px;
+  margin-right: 8px;
+  border: 2px solid currentColor;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: spin 0.7s linear infinite;
+}
+
+@keyframes spin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (max-width: 640px) {
+  .toasts {
+    top: 12px;
+    left: 12px;
+    right: 12px;
+    width: auto;
+  }
 }
 
 .ticket-actions {

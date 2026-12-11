@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import QRCode from "qrcode";
 import { buildZip321, memoMessageMaxBytes, parseZatoshis, validateTestnetAddress } from "@zug/core";
-import { Redaction, short, zec } from "./ui";
+import { Redaction, short, zec, Toasts, type Toast } from "./ui";
 import { useCopy } from "./use-copy";
 import { useSnapshot } from "./use-snapshot";
 import type { Attempt, Broadcast } from "./types";
@@ -83,6 +83,54 @@ export function Chat(): ReactElement {
       setPending(null);
     }
   }, [pending, snapshot]);
+
+  useEffect(() => {
+    if (sealed === null) return;
+    const timer = window.setTimeout(() => {
+      setSealed(null);
+    }, 6000);
+    return () => {
+      window.clearTimeout(timer);
+    };
+  }, [sealed]);
+
+  const toasts: Toast[] = [];
+  if (offline !== null) {
+    toasts.push({ id: "offline", tone: "error", title: "Agent offline", body: offline });
+  }
+  if (snapshot !== null && closed && snapshot.season.payoutAmountZat !== null) {
+    toasts.push({
+      id: "payout",
+      tone: "payout",
+      title: "The vault was opened",
+      body: `${zec(snapshot.season.payoutAmountZat)} ZEC to ${short(snapshot.season.payoutAddress ?? "")}`
+    });
+  }
+  if (pending !== null) {
+    toasts.push({
+      id: "pending",
+      tone: "info",
+      title: "Waiting for the agent",
+      body: "Your payment is being scanned. Do not send another attempt yet.",
+      action: {
+        label: "Cancel",
+        run: () => {
+          setPending(null);
+        }
+      }
+    });
+  }
+  if (sealed !== null) {
+    toasts.push({
+      id: `sealed-${sealed.id}`,
+      tone: "success",
+      title: "Attempt sealed",
+      body: `Included in block ${String(sealed.blockHeight)}.`,
+      dismiss: () => {
+        setSealed(null);
+      }
+    });
+  }
 
   const seal = async (): Promise<void> => {
     if (snapshot === null) return;
@@ -170,46 +218,7 @@ export function Chat(): ReactElement {
         </div>
       </div>
 
-      {offline !== null && <div className="offline">AGENT OFFLINE · {offline}</div>}
-
-      {snapshot !== null && closed && snapshot.season.payoutAmountZat !== null && (
-        <div className="payout">
-          <span>THE VAULT WAS OPENED</span>
-          <span>{zec(snapshot.season.payoutAmountZat)} ZEC</span>
-          <span>{short(snapshot.season.payoutAddress ?? "")}</span>
-        </div>
-      )}
-
-      {pending !== null && (
-        <div className="pending-panel">
-          <div>
-            <span className="label">WAITING FOR THE AGENT</span>
-            <p>Your payment is being scanned. Do not send another attempt yet.</p>
-          </div>
-          <button
-            type="button"
-            onClick={() => {
-              setPending(null);
-            }}
-          >
-            CANCEL
-          </button>
-        </div>
-      )}
-
-      {sealed !== null && (
-        <div className="sealed-banner">
-          <span>ATTEMPT SEALED · BLK {String(sealed.blockHeight)}</span>
-          <button
-            type="button"
-            onClick={() => {
-              setSealed(null);
-            }}
-          >
-            DISMISS
-          </button>
-        </div>
-      )}
+      <Toasts items={toasts} />
 
       <main className="chat">
         <div className="chat-feed">
@@ -246,7 +255,7 @@ export function Chat(): ReactElement {
               </div>
             );
           })}
-          <div ref={endRef} />
+          <div ref={endRef} className="feed-end" />
         </div>
 
         <form
@@ -306,7 +315,16 @@ export function Chat(): ReactElement {
                 message.length === 0
               }
             >
-              {blocked ? "WAITING" : closed ? "VAULT CLOSED" : "SEAL & SEND"}
+              {blocked ? (
+                <>
+                  <span className="spinner" aria-hidden="true" />
+                  WAITING
+                </>
+              ) : closed ? (
+                "VAULT CLOSED"
+              ) : (
+                "SEAL & SEND"
+              )}
             </button>
           </div>
           <p className="hint">
