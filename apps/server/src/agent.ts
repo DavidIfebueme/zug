@@ -196,7 +196,7 @@ export function runAgent(
       }).pipe(
         Effect.catchTag("AgentError", (error) => Effect.logError(error))
       );
-      yield* Effect.sleep("10 seconds");
+      yield* Effect.sleep("3 seconds");
     })
   );
 }
