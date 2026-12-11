@@ -47,7 +47,6 @@ export function Chat(): ReactElement {
   const addressError = reply.length === 0 ? null : validateTestnetAddress(reply);
   const addressReady = reply.length > 0 && addressError === null;
   const blocked = pending !== null;
-
   const feed = useMemo<readonly ChatItem[]>(() => {
     if (snapshot === null) return [];
     const items: ChatItem[] = [
@@ -68,6 +67,9 @@ export function Chat(): ReactElement {
       return left.kind === "attempt" ? -1 : 1;
     });
   }, [snapshot]);
+
+  const lastItem = feed[feed.length - 1];
+  const replying = !closed && lastItem?.kind === "attempt";
 
   useEffect(() => {
     endRef.current?.scrollIntoView({ block: "end" });
@@ -255,6 +257,18 @@ export function Chat(): ReactElement {
               </div>
             );
           })}
+          {replying && (
+            <div className="bubble-row agent">
+              <div className="typing" role="status" aria-live="polite">
+                <span className="typing-dots" aria-hidden="true">
+                  <i />
+                  <i />
+                  <i />
+                </span>
+                <span>ZUG is replying</span>
+              </div>
+            </div>
+          )}
           <div ref={endRef} className="feed-end" />
         </div>
 
