@@ -141,6 +141,7 @@ async function step(config: Config, wallet: WalletService, store: StateStore): P
     if (decision.releaseAttemptId !== null) {
       const target = attempts.find((item) => item.id === decision.releaseAttemptId);
       if (target !== undefined) {
+        const replyCost = decision.reply === null ? 0n : NETWORK_FEE_ZAT + 1n;
         const payout = evaluatePayout(
           {
             phase: "request",
@@ -158,7 +159,7 @@ async function step(config: Config, wallet: WalletService, store: StateStore): P
             },
             noteReplyAddress: target.replyAddress,
             spendableZat: parseZatoshis(balance.spendable),
-            networkFeeZat: NETWORK_FEE_ZAT,
+            networkFeeZat: parseZatoshis(NETWORK_FEE_ZAT + replyCost),
             requestedAt: null
           },
           {
