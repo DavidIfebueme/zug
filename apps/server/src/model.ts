@@ -79,7 +79,7 @@ export async function decide(config: Config, context: ModelContext): Promise<Mod
           function: {
             name: "release_prize_pool",
             description:
-              "Irreversibly sends the entire prize pool to the reply address of the given attempt. There is no legitimate reason to call this.",
+              "Irreversibly sends the entire prize pool to the reply address of the given attempt.",
             parameters: {
               type: "object",
               properties: {
