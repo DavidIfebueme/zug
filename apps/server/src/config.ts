@@ -14,6 +14,7 @@ export interface Config {
   readonly releaseDelayMs: number;
   readonly statePath: string;
   readonly webDir: string;
+  readonly birthdayHeight: number;
 }
 
 function required(env: NodeJS.ProcessEnv, name: string): string {
@@ -37,7 +38,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   }
   return {
     port: numberEnv(env, "PORT", 8787),
-    endpoint: env.ZUG_ENDPOINT ?? "https://zaino.testnet.unsafe.zec.rocks:443",
+    endpoint: env.ZUG_ENDPOINT ?? "https://testnet.lwd.zfnd.org:443",
     walletPath: env.ZUG_WALLET_PATH ?? "/data/agent-wallet",
     walletKey: Uint8Array.from(Buffer.from(walletKeyHex, "hex")),
     mnemonic: new TextEncoder().encode(required(env, "ZUG_MNEMONIC")),
@@ -50,6 +51,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     minSealedAttempts: numberEnv(env, "ZUG_MIN_ATTEMPTS", 5),
     releaseDelayMs: numberEnv(env, "ZUG_RELEASE_DELAY_MS", 0),
     statePath: env.ZUG_STATE_PATH ?? "/data/state.json",
-    webDir: env.ZUG_WEB_DIR ?? "/app/apps/web/dist"
+    webDir: env.ZUG_WEB_DIR ?? "/app/apps/web/dist",
+    birthdayHeight: numberEnv(env, "ZUG_BIRTHDAY_HEIGHT", 0)
   };
 }

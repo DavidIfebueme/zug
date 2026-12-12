@@ -9,6 +9,6 @@
   "dependencies": {
     "@zug/core": "workspace:*",
     "effect": "4.2.1",
-    "@zcashlabs/zcash.js": "1.0.0-rc.1"
+    "@zcashlabs/zcash.js": "file:../../vendor/zcashlabs-zcash.js-1.0.0-rc.2.tgz"
   }
 }

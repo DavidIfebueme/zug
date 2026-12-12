@@ -1,6 +1,7 @@
 import {
   createLightClient,
   createWalletClient,
+  resolveBirthday,
   viewing,
   type AccountId,
   type AccountRecord,
@@ -53,7 +54,15 @@ export class WalletService {
     let account: AccountRecord;
     let signer: MemorySigner;
     if (existing === undefined) {
-      const created = await wallet.accounts.create({ mnemonic: config.mnemonic, name: "zug" });
+      const birthday =
+        config.birthdayHeight > 0
+          ? await resolveBirthday({ light, firstScanHeight: config.birthdayHeight })
+          : null;
+      const created = await wallet.accounts.create({
+        mnemonic: config.mnemonic,
+        name: "zug",
+        ...(birthday === null ? {} : { birthday })
+      });
       account = created.account;
       signer = created.signer;
     } else {

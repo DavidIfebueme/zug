@@ -5,6 +5,7 @@ WORKDIR /app
 RUN corepack enable
 
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
+COPY vendor ./vendor
 COPY packages ./packages
 COPY apps/web ./apps/web
 
@@ -21,6 +22,7 @@ RUN apt-get update \
   && corepack enable
 
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml tsconfig.base.json ./
+COPY vendor ./vendor
 COPY packages ./packages
 COPY apps/server ./apps/server
 COPY apps/web/package.json ./apps/web/package.json
