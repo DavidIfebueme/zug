@@ -1,6 +1,7 @@
 import {
   createLightClient,
   createWalletClient,
+  diversifierIndex,
   resolveBirthday,
   viewing,
   type AccountId,
@@ -91,9 +92,12 @@ export class WalletService {
       sapling: "omit",
       ironwood: "require"
     } as const;
-    const current = await wallet.addresses.current({ accountId: account.id, request });
-    const address =
-      current ?? (await wallet.addresses.next({ accountId: account.id, request })).address;
+    const current = await wallet.addresses.at({
+      accountId: account.id,
+      request,
+      index: diversifierIndex(0n)
+    });
+    const address = current.address;
     return new WalletService(wallet, light, account.id, address, ufvk);
   }
 
