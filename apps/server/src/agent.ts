@@ -16,7 +16,7 @@ class AgentError extends Data.TaggedError("AgentError")<{
   readonly cause: unknown;
 }> {}
 
-const NETWORK_FEE_ZAT = parseZatoshis(20_000n);
+const NETWORK_FEE_ZAT = parseZatoshis(400_000n);
 const DUST_FLOOR_ZAT = parseZatoshis(10_000n);
 const REPLY_PREFIX = "reply|";
 const RELEASE_PREFIX = "release|";
