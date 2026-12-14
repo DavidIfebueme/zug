@@ -194,7 +194,7 @@ export function Chat(): ReactElement {
         </div>
         <nav className="nav">
           <a href="/">HOME</a>
-          <a href="/#rules">RULES</a>
+          <a href="/#how">HOW IT WORKS</a>
         </nav>
       </header>
 

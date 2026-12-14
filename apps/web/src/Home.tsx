@@ -167,7 +167,8 @@ export function Home(): ReactElement {
             <p>
               A viewing key is read-only. It decrypts the notes and the memos but cannot spend.
               We publish the vault's key so anyone can audit the pot and read every message and
-              every payout. You do not have to trust the operator.
+              every reply. The payout is a public transaction, and the winning reply address is in
+              the memo. You do not have to trust the operator.
             </p>
             <div className="key-row">
               <code>{short(snapshot?.viewingKey ?? "—")}</code>
@@ -196,8 +197,8 @@ export function Home(): ReactElement {
               <span className="plus" />
             </summary>
             <p>
-              The signer sends the spendable balance to the reply address of the winning memo.
-              There is no claim step. The vault closes and the act ends.
+              The signer sends the spendable balance, less the network fee, to the reply address
+              of the winning memo. There is no claim step. The vault closes and the act ends.
             </p>
           </details>
           <details>
@@ -206,9 +207,10 @@ export function Home(): ReactElement {
               <span className="plus" />
             </summary>
             <p>
-              Everyone can read the messages and the amounts, because the viewing key is public.
-              Nobody can see who sent them. Your identity is your reply address, and you can make
-              a new one for every attempt.
+              Everyone can read the messages and the attempt amounts, because the viewing key is
+              public. The payout is a public transaction, and the winning note belongs to the
+              winner. Nobody can see who sent them. Your identity is your reply address, and you
+              can make a new one for every attempt.
             </p>
           </details>
         </div>
