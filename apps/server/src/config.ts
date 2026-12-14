@@ -53,7 +53,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     deepseekKey: required(env, "DEEPSEEK_API_KEY"),
     model: env.ZUG_MODEL ?? "deepseek-flash",
     webOrigin: env.WEB_ORIGIN ?? "*",
-    baseFeeZat: BigInt(env.ZUG_BASE_FEE_ZAT ?? "114000"),
+    baseFeeZat: BigInt(env.ZUG_BASE_FEE_ZAT ?? "71000"),
     feeInterval: numberEnv(env, "ZUG_FEE_INTERVAL", 10),
     graceBlocks: numberEnv(env, "ZUG_GRACE_BLOCKS", 24),
     minSealedAttempts: numberEnv(env, "ZUG_MIN_ATTEMPTS", 5),
