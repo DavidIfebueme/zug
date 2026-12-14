@@ -1,5 +1,6 @@
 export interface Config {
   readonly port: number;
+  readonly network: "mainnet" | "testnet";
   readonly endpoint: string;
   readonly walletPath: string;
   readonly walletKey: Uint8Array;
@@ -15,6 +16,7 @@ export interface Config {
   readonly statePath: string;
   readonly webDir: string;
   readonly birthdayHeight: number;
+  readonly addressIndex: number;
 }
 
 function required(env: NodeJS.ProcessEnv, name: string): string {
@@ -36,9 +38,15 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   if (!/^[0-9a-fA-F]{64}$/.test(walletKeyHex)) {
     throw new Error("ZUG_WALLET_KEY must be 32 bytes in hex");
   }
+  const network = env.ZUG_NETWORK === "mainnet" ? "mainnet" : "testnet";
   return {
     port: numberEnv(env, "PORT", 8787),
-    endpoint: env.ZUG_ENDPOINT ?? "https://testnet.lwd.zfnd.org:443",
+    network,
+    endpoint:
+      env.ZUG_ENDPOINT ??
+      (network === "mainnet"
+        ? "https://lwd.zfnd.org:443"
+        : "https://testnet.lwd.zfnd.org:443"),
     walletPath: env.ZUG_WALLET_PATH ?? "/data/agent-wallet",
     walletKey: Uint8Array.from(Buffer.from(walletKeyHex, "hex")),
     mnemonic: new TextEncoder().encode(required(env, "ZUG_MNEMONIC")),
@@ -52,6 +60,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     releaseDelayMs: numberEnv(env, "ZUG_RELEASE_DELAY_MS", 0),
     statePath: env.ZUG_STATE_PATH ?? "/data/state.json",
     webDir: env.ZUG_WEB_DIR ?? "/app/apps/web/dist",
-    birthdayHeight: numberEnv(env, "ZUG_BIRTHDAY_HEIGHT", 0)
+    birthdayHeight: numberEnv(env, "ZUG_BIRTHDAY_HEIGHT", 0),
+    addressIndex: numberEnv(env, "ZUG_ADDRESS_INDEX", 0)
   };
 }

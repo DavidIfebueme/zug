@@ -26,6 +26,7 @@ export interface Season {
 }
 
 export interface Snapshot {
+  readonly network: "mainnet" | "testnet";
   readonly tip: number;
   readonly vaultAddress: string;
   readonly viewingKey: string;

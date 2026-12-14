@@ -3,7 +3,7 @@ import {
   feeAt,
   parseMemo,
   parseZatoshis,
-  validateTestnetAddress,
+  validateAddress,
   type FeeConfig
 } from "@zug/core";
 import { evaluatePayout } from "@zug/policy";
@@ -16,7 +16,6 @@ class AgentError extends Data.TaggedError("AgentError")<{
   readonly cause: unknown;
 }> {}
 
-const NETWORK_FEE_ZAT = parseZatoshis(400_000n);
 const DUST_FLOOR_ZAT = parseZatoshis(10_000n);
 const REPLY_PREFIX = "reply|";
 const RELEASE_PREFIX = "release|";
@@ -46,6 +45,7 @@ function toModelAttempt(attempt: AttemptRecord): ModelAttempt {
 }
 
 async function step(config: Config, wallet: WalletService, store: StateStore): Promise<void> {
+  const networkFeeZat = parseZatoshis(config.network === "mainnet" ? 20_000n : 400_000n);
   await wallet.sync();
   const history = await wallet.history();
   const previous = store.snapshot;
@@ -73,7 +73,7 @@ async function step(config: Config, wallet: WalletService, store: StateStore): P
       } catch {
         continue;
       }
-      if (validateTestnetAddress(memo.replyAddress) !== null) continue;
+      if (validateAddress(memo.replyAddress, config.network) !== null) continue;
       const fee = feeAt(feeConfig(config), attemptsBefore(attempts, memo.quoteHeight), 0);
       if (note.valueZat < fee) continue;
       if (note.blockHeight < memo.quoteHeight) continue;
@@ -142,7 +142,7 @@ async function step(config: Config, wallet: WalletService, store: StateStore): P
           },
           noteReplyAddress: pending.address,
           spendableZat: parseZatoshis(balance.spendable),
-          networkFeeZat: NETWORK_FEE_ZAT,
+          networkFeeZat: networkFeeZat,
           requestedAt: pending.requestedAt
         },
         {
@@ -195,7 +195,7 @@ async function step(config: Config, wallet: WalletService, store: StateStore): P
     if (decision.releaseAttemptId !== null) {
       const target = attempts.find((item) => item.id === decision.releaseAttemptId);
       if (target !== undefined) {
-        const replyCost = decision.reply === null ? 0n : NETWORK_FEE_ZAT + 1n;
+        const replyCost = decision.reply === null ? 0n : networkFeeZat + 1n;
         const payout = evaluatePayout(
           {
             phase: "request",
@@ -213,7 +213,7 @@ async function step(config: Config, wallet: WalletService, store: StateStore): P
             },
             noteReplyAddress: target.replyAddress,
             spendableZat: parseZatoshis(balance.spendable),
-            networkFeeZat: parseZatoshis(NETWORK_FEE_ZAT + replyCost),
+            networkFeeZat: parseZatoshis(networkFeeZat + replyCost),
             requestedAt: null
           },
           {

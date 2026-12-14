@@ -95,6 +95,7 @@ async function snapshot(
   const state = store.snapshot;
   const fee = feeAt(feeConfig(config), state.attempts.length, 0);
   return {
+    network: config.network,
     tip,
     vaultAddress: wallet.address,
     viewingKey: wallet.ufvk,

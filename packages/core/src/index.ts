@@ -20,6 +20,6 @@ export {
   type Memo
 } from "./memo.js";
 
-export { validateTestnetAddress } from "./address.js";
+export { validateAddress, type AddressNetwork } from "./address.js";
 
 export { base64url, buildZip321, type Zip321Request } from "./zip321.js";

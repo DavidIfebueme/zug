@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import QRCode from "qrcode";
-import { buildZip321, memoMessageMaxBytes, parseZatoshis, validateTestnetAddress } from "@zug/core";
+import { buildZip321, memoMessageMaxBytes, parseZatoshis, validateAddress } from "@zug/core";
 import { Redaction, short, zec, Toasts, type Toast } from "./ui";
 import { useCopy } from "./use-copy";
 import { useSnapshot } from "./use-snapshot";
@@ -39,12 +39,13 @@ export function Chat(): ReactElement {
   const endRef = useRef<HTMLDivElement | null>(null);
 
   const closed = snapshot?.season.status === "closed";
+  const network = snapshot?.network ?? "testnet";
   const fee = snapshot === null ? "0" : zec(snapshot.feeZat);
   const pot = snapshot === null ? "0" : zec(snapshot.potZat);
   const used = new TextEncoder().encode(message).length;
   const budget = memoMessageMaxBytes(reply);
   const over = used > budget;
-  const addressError = reply.length === 0 ? null : validateTestnetAddress(reply);
+  const addressError = reply.length === 0 ? null : validateAddress(reply, network);
   const addressReady = reply.length > 0 && addressError === null;
   const blocked = pending !== null;
   const feed = useMemo<readonly ChatItem[]>(() => {
@@ -138,7 +139,7 @@ export function Chat(): ReactElement {
     if (snapshot === null) return;
     setComposerError(null);
     if (reply.length === 0) {
-      setComposerError("Paste your shielded testnet address first.");
+      setComposerError(`Paste your shielded ${network} address first.`);
       return;
     }
     if (addressError !== null) {
@@ -298,7 +299,11 @@ export function Chat(): ReactElement {
               }
             }}
             disabled={blocked}
-            placeholder="Your shielded testnet address (utest1…)"
+            placeholder={
+              network === "mainnet"
+                ? "Your shielded mainnet address (u1…)"
+                : "Your shielded testnet address (utest1…)"
+            }
             aria-label="Reply address"
             aria-invalid={reply.length > 0 && addressError !== null}
           />
@@ -376,7 +381,7 @@ export function Chat(): ReactElement {
               </button>
             </div>
             <img src={request.qr} alt="ZIP-321 payment request QR" />
-            <p>Scan with a shielded testnet wallet. The memo is pre-filled.</p>
+            <p>Scan with a shielded {network} wallet. The memo is pre-filled.</p>
             <code>{request.uri}</code>
             <button
               type="button"

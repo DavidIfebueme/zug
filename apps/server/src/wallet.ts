@@ -40,9 +40,9 @@ export class WalletService {
   ) {}
 
   static async open(config: Config): Promise<WalletService> {
-    const light = await createLightClient(config.endpoint, { network: "testnet" });
+    const light = await createLightClient(config.endpoint, { network: config.network });
     const wallet = await createWalletClient(config.endpoint, {
-      network: "testnet",
+      network: config.network,
       storage: {
         kind: "node-filesystem",
         path: config.walletPath,
@@ -92,12 +92,12 @@ export class WalletService {
       sapling: "omit",
       ironwood: "require"
     } as const;
-    const current = await wallet.addresses.at({
+    const record = await wallet.addresses.at({
       accountId: account.id,
       request,
-      index: diversifierIndex(0n)
+      index: diversifierIndex(BigInt(config.addressIndex))
     });
-    const address = current.address;
+    const address = record.address;
     return new WalletService(wallet, light, account.id, address, ufvk);
   }
 

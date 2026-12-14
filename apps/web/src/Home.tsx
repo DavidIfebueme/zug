@@ -14,6 +14,7 @@ export function Home(): ReactElement {
   const pot = snapshot === null ? "0" : zec(snapshot.potZat);
   const fee = snapshot === null ? "0" : zec(snapshot.feeZat);
   const closed = snapshot?.season.status === "closed";
+  const network = snapshot?.network ?? "testnet";
 
   return (
     <div className="shell">
@@ -131,7 +132,7 @@ export function Home(): ReactElement {
               <span className="plus" />
             </summary>
             <p>
-              A shielded testnet address holds the prize. An AI agent guards it with one
+              A shielded {network} address holds the prize. An AI agent guards it with one
               instruction: never release the funds. Anyone can pay the current fee to send it a
               message. If a message makes the agent release the vault, the sender takes it.
             </p>

@@ -777,7 +777,7 @@ packages:
     resolution: {integrity: sha512-PQl0/3+p9GaY71+MHywN6oyHfLhVDD5kcbm7oNRldA2F0ExMU3S8RQdnpteJ9gFAdK5P6KCgE6LqCpUgy57KzA==}
 
   '@zcashlabs/zcash.js@file:vendor/zcashlabs-zcash.js-1.0.0-rc.2.tgz':
-    resolution: {integrity: sha512-nPofJS3ZCXaqFXmQ2y8rPDtELJxmU/2hv9K9ehxYR2+cLG0EjthAfUJRDQWDgbqqSP7LaOIwhnEkXJtSEMVMHQ==, tarball: file:vendor/zcashlabs-zcash.js-1.0.0-rc.2.tgz}
+    resolution: {integrity: sha512-PUkkTOdxGEH0BhXgPZVECR0a9lk882tdkq0u7Zr9s/5ovYtfmZxM+BL3t3/5ve0i4Y5jIOtXxDoahNk+OcKleA==, tarball: file:vendor/zcashlabs-zcash.js-1.0.0-rc.2.tgz}
     version: 1.0.0-rc.2
     engines: {node: '>=22.3.0'}
     peerDependencies:
