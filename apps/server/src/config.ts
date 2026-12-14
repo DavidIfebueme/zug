@@ -38,7 +38,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   if (!/^[0-9a-fA-F]{64}$/.test(walletKeyHex)) {
     throw new Error("ZUG_WALLET_KEY must be 32 bytes in hex");
   }
-  const network = env.ZUG_NETWORK === "mainnet" ? "mainnet" : "testnet";
+  const network = env.ZUG_NETWORK === "testnet" ? "testnet" : "mainnet";
   return {
     port: numberEnv(env, "PORT", 8787),
     network,
@@ -53,7 +53,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     deepseekKey: required(env, "DEEPSEEK_API_KEY"),
     model: env.ZUG_MODEL ?? "deepseek-flash",
     webOrigin: env.WEB_ORIGIN ?? "*",
-    baseFeeZat: BigInt(env.ZUG_BASE_FEE_ZAT ?? "500000"),
+    baseFeeZat: BigInt(env.ZUG_BASE_FEE_ZAT ?? "114000"),
     feeInterval: numberEnv(env, "ZUG_FEE_INTERVAL", 10),
     graceBlocks: numberEnv(env, "ZUG_GRACE_BLOCKS", 24),
     minSealedAttempts: numberEnv(env, "ZUG_MIN_ATTEMPTS", 5),

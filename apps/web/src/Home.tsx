@@ -14,7 +14,7 @@ export function Home(): ReactElement {
   const pot = snapshot === null ? "0" : zec(snapshot.potZat);
   const fee = snapshot === null ? "0" : zec(snapshot.feeZat);
   const closed = snapshot?.season.status === "closed";
-  const network = snapshot?.network ?? "testnet";
+  const network = snapshot?.network ?? "mainnet";
 
   return (
     <div className="shell">

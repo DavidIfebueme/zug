@@ -39,7 +39,7 @@ export function Chat(): ReactElement {
   const endRef = useRef<HTMLDivElement | null>(null);
 
   const closed = snapshot?.season.status === "closed";
-  const network = snapshot?.network ?? "testnet";
+  const network = snapshot?.network ?? "mainnet";
   const fee = snapshot === null ? "0" : zec(snapshot.feeZat);
   const pot = snapshot === null ? "0" : zec(snapshot.potZat);
   const used = new TextEncoder().encode(message).length;
