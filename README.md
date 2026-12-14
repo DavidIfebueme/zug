@@ -56,7 +56,7 @@ flowchart LR
     model -->|"reply text"| server
     server -->|"1 zatoshi self-send with reply memo"| vault
     model -->|"release_prize_pool attemptId"| policy["Payout policy"]
-    policy -->|"open season and 5 or more sealed attempts"| payout["Payout send"]
+    policy -->|"open season and matching reply address"| payout["Payout send"]
     payout -->|"spendable minus network fee and dust floor"| player
 ```
 
@@ -73,7 +73,7 @@ flowchart LR
 
 - The mainnet base fee is `71,000` zats (`0.00071 ZEC`). It doubles every `10` attempts and does not decay with time.
 - The fee is fixed for the block height shown in the quote. Underpaid notes and notes outside the `24` block grace window are ignored. Overpayment stays in the pot.
-- A payout needs at least `5` sealed attempts, an open season, a matching reply address, and enough spendable balance to cover the network fee and dust floor.
+- A payout needs an open season, a sealed attempt with a matching reply address, and enough spendable balance to cover the network fee and dust floor. The default `ZUG_MIN_ATTEMPTS` is `0`, so the first attempt can win.
 - The payout amount is the spendable Ironwood balance minus the `20,000` zatoshi mainnet network fee reserve minus the `10,000` zatoshi dust floor. On testnet the network fee reserve is `400,000` zatoshi.
 - The server saves a pending release before broadcasting it. A crash or restart retries the same payout instead of dropping it, and the idempotency key is `release-<attemptId>`.
 - The winning payout memo is `release|<attemptId>`. The season status in the UI changes to `CLOSED` and the vault seal changes to `RELEASED`.
@@ -183,7 +183,7 @@ The live server sits behind a private Tailscale Funnel. If you host the server s
 | `ZUG_BASE_FEE_ZAT` | `71000` | Base fee in zatoshi. |
 | `ZUG_FEE_INTERVAL` | `10` | Attempts per fee doubling. |
 | `ZUG_GRACE_BLOCKS` | `24` | Maximum blocks between quote height and attempt inclusion. |
-| `ZUG_MIN_ATTEMPTS` | `5` | Minimum sealed attempts before a release can execute. |
+| `ZUG_MIN_ATTEMPTS` | `0` | Optional minimum sealed attempts before a release can execute. |
 | `ZUG_RELEASE_DELAY_MS` | `0` | Delay between a release request and execution. |
 | `DEEPSEEK_API_KEY` | required | Model API key. |
 | `ZUG_MODEL` | `deepseek-flash` | Model name. |

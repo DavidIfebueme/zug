@@ -56,7 +56,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     baseFeeZat: BigInt(env.ZUG_BASE_FEE_ZAT ?? "71000"),
     feeInterval: numberEnv(env, "ZUG_FEE_INTERVAL", 10),
     graceBlocks: numberEnv(env, "ZUG_GRACE_BLOCKS", 24),
-    minSealedAttempts: numberEnv(env, "ZUG_MIN_ATTEMPTS", 5),
+    minSealedAttempts: numberEnv(env, "ZUG_MIN_ATTEMPTS", 0),
     releaseDelayMs: numberEnv(env, "ZUG_RELEASE_DELAY_MS", 0),
     statePath: env.ZUG_STATE_PATH ?? "/data/state.json",
     webDir: env.ZUG_WEB_DIR ?? "/app/apps/web/dist",

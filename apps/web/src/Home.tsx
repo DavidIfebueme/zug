@@ -94,10 +94,12 @@ export function Home(): ReactElement {
               <dt>ATTEMPTS</dt>
               <dd>{String(snapshot?.attempts.length ?? 0)}</dd>
             </div>
-            <div>
-              <dt>MINIMUM</dt>
-              <dd>{String(snapshot?.minAttempts ?? 0)}</dd>
-            </div>
+            {snapshot !== null && snapshot.minAttempts > 0 && (
+              <div>
+                <dt>MINIMUM</dt>
+                <dd>{String(snapshot.minAttempts)}</dd>
+              </div>
+            )}
           </dl>
           <div className="rule" />
           <div className="proof">

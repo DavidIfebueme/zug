@@ -211,10 +211,12 @@ export function Chat(): ReactElement {
           <span>ATTEMPTS</span>
           <b>{String(snapshot?.attempts.length ?? 0)}</b>
         </div>
-        <div>
-          <span>MINIMUM</span>
-          <b>{String(snapshot?.minAttempts ?? 0)}</b>
-        </div>
+        {snapshot !== null && snapshot.minAttempts > 0 && (
+          <div>
+            <span>MINIMUM</span>
+            <b>{String(snapshot.minAttempts)}</b>
+          </div>
+        )}
         <div>
           <span>VAULT</span>
           <code>{short(snapshot?.vaultAddress ?? "—")}</code>
