@@ -27,6 +27,7 @@ export function Home(): ReactElement {
           {closed ? "CLOSED" : `LIVE · ATTEMPT ${String(snapshot?.attempts.length ?? 0)}`}
         </div>
         <nav className="nav">
+          <a href="/games">GAMES</a>
           <a href="#how">HOW IT WORKS</a>
           <a href="/chat">ENTER ARENA</a>
         </nav>
@@ -69,6 +70,12 @@ export function Home(): ReactElement {
               </a>
               <a className="secondary" href="#how">
                 How it works
+              </a>
+              <a className="secondary" href="/games">
+                More games
+              </a>
+              <a className="secondary" href="/organizer">
+                Host a game
               </a>
             </div>
             {offline !== null && <div className="offline">AGENT OFFLINE · {offline}</div>}
@@ -219,8 +226,10 @@ export function Home(): ReactElement {
       </section>
 
       <footer className="footer">
-        <span>Fees fund the vault. Senders stay shielded.</span>
-        <span>ZUG · Zcash</span>
+        <span>Fees fund the vault. Senders stay shielded. More games live under ZUG.</span>
+        <span>
+          <a href="/games">GAMES</a> · <a href="/organizer">HOST A GAME</a> · ZUG · Zcash
+        </span>
       </footer>
     </div>
   );
