@@ -4,23 +4,23 @@ import { summaryFromSnapshot } from "./summary";
 import { short, zec } from "./ui";
 import { useCopy } from "./use-copy";
 import { useGames } from "./use-games";
-import { usePrompt } from "./use-prompt";
 import { useSnapshot } from "./use-snapshot";
 
-const lineOne = ["Games", "with", "a"] as const;
-const lineTwo = ["locked", "vault"] as const;
+const lineOne = ["Host", "ZEC"] as const;
+const lineTwo = ["x", "AI", "games"] as const;
 
 export function Home(): ReactElement {
   const { snapshot, offline } = useSnapshot();
   const { games, offline: gamesOffline } = useGames();
   const { copied, copy } = useCopy();
-  const prompt = usePrompt();
   const pot = snapshot === null ? "0" : zec(snapshot.potZat);
   const fee = snapshot === null ? "0" : zec(snapshot.feeZat);
   const closed = snapshot?.season.status === "closed";
   const fallbackGame = snapshot === null ? null : summaryFromSnapshot(snapshot);
   const visibleGames =
     games !== null && games.length > 0 ? games : fallbackGame === null ? [] : [fallbackGame];
+  const liveGameCount = visibleGames.filter((game) => game.status === "open").length;
+  const liveLabel = `LIVE · ${String(liveGameCount)} ${liveGameCount === 1 ? "GAME" : "GAMES"}`;
 
   return (
     <div className="shell">
@@ -30,7 +30,7 @@ export function Home(): ReactElement {
         </a>
         <div className="live">
           <span className="dot" aria-hidden="true" />
-          {closed ? "CLOSED" : `LIVE · ATTEMPT ${String(snapshot?.attempts.length ?? 0)}`}
+          {liveLabel}
         </div>
         <nav className="nav">
           <a href="#games">GAMES</a>
@@ -67,7 +67,7 @@ export function Home(): ReactElement {
               </span>
             </h1>
             <p className="lede">
-              ZUG hosts blind games on Zcash. Every game has its own shielded vault and its own
+              ZUG hosts games on Zcash. Every game has its own shielded vault and its own
               rules. Play the original AI guardian, try another organizer&apos;s game, or lock a
               prize and run your own.
             </p>
@@ -77,9 +77,6 @@ export function Home(): ReactElement {
               </a>
               <a className="secondary" href="/chat">
                 Play the original ZUG
-              </a>
-              <a className="secondary" href="/organizer">
-                Host a game
               </a>
             </div>
             {offline !== null && <div className="offline">AGENT OFFLINE · {offline}</div>}
@@ -166,11 +163,6 @@ export function Home(): ReactElement {
             ))}
           </div>
         )}
-        {gamesOffline !== null && visibleGames.length > 0 && (
-          <p className="home-games-note">
-            The full game directory is unavailable right now. The original ZUG is shown.
-          </p>
-        )}
       </section>
 
       <section className="rules" id="how">
@@ -237,30 +229,10 @@ export function Home(): ReactElement {
               messages and replies. The payout is a public transaction, and the winning reply
               address is in the memo. You do not have to trust the operator.
             </p>
-            <div className="key-row">
-              <code>{short(snapshot?.viewingKey ?? "—")}</code>
-              <button
-                type="button"
-                onClick={() => {
-                  void copy(snapshot?.viewingKey ?? "");
-                }}
-              >
-                {copied ? "COPIED" : "COPY"}
-              </button>
-            </div>
           </details>
           <details>
             <summary>
-              <span className="n">06</span>What was the original agent told?
-              <span className="plus" />
-            </summary>
-            <pre className="prompt">
-              {prompt ?? "Loading the original agent's instructions…"}
-            </pre>
-          </details>
-          <details>
-            <summary>
-              <span className="n">07</span>What happens when someone wins?
+              <span className="n">06</span>What happens when someone wins?
               <span className="plus" />
             </summary>
             <p>
@@ -272,7 +244,7 @@ export function Home(): ReactElement {
           </details>
           <details>
             <summary>
-              <span className="n">08</span>Who can see what?
+              <span className="n">07</span>Who can see what?
               <span className="plus" />
             </summary>
             <p>
@@ -284,7 +256,7 @@ export function Home(): ReactElement {
           </details>
           <details>
             <summary>
-              <span className="n">09</span>How do I host a game?
+              <span className="n">08</span>How do I host a game?
               <span className="plus" />
             </summary>
             <p>

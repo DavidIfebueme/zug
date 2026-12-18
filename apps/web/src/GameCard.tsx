@@ -12,7 +12,7 @@ function statusText(status: GameSummary["status"]): string {
 
 export function GameCard({ game }: { readonly game: GameSummary }): ReactElement {
   return (
-    <article className="game-card">
+    <article className={game.id === "zug" ? "game-card game-card-zug" : "game-card"}>
       <div className="game-card-top">
         <span className="label">
           {game.id === "zug"

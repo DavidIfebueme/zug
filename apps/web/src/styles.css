@@ -2035,3 +2035,27 @@ details p {
     padding: 44px 20px 0;
   }
 }
+
+.game-card-zug:hover {
+  animation: card-shake 0.36s ease-in-out;
+  box-shadow: 6px 6px 0 var(--signal);
+}
+
+@keyframes card-shake {
+  0%,
+  100% {
+    transform: translate(0, 0) rotate(0deg);
+  }
+  20% {
+    transform: translate(-2px, 1px) rotate(-0.5deg);
+  }
+  40% {
+    transform: translate(2px, -1px) rotate(0.5deg);
+  }
+  60% {
+    transform: translate(-1px, 1px) rotate(-0.3deg);
+  }
+  80% {
+    transform: translate(1px, 0) rotate(0.3deg);
+  }
+}
