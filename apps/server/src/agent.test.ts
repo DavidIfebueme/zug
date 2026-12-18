@@ -153,6 +153,7 @@ describe("number game agent flow", () => {
     expect(wallet.payments).toHaveLength(0);
 
     const guessSeven = note("attempt2", 0, 103, 30_000n, `zug|1|102|${address}|7`);
+    const lateGuess = note("attempt3", 0, 104, 30_000n, `zug|1|103|${address}|9`);
     wallet.notes = [
       history([funding, guessFive, guessSeven], "attempt2", 103)
     ];
@@ -167,7 +168,10 @@ describe("number game agent flow", () => {
     ]);
     expect(wallet.payments).toHaveLength(0);
 
-    wallet.spendable = parseZatoshis(160_000n);
+    wallet.spendable = parseZatoshis(190_000n);
+    wallet.notes = [
+      history([funding, guessFive, guessSeven, lateGuess], "attempt3", 104)
+    ];
     await runAgentStep(config, wallet, store);
     expect(wallet.payments).toHaveLength(1);
     const sent = wallet.payments[0];
@@ -175,7 +179,7 @@ describe("number game agent flow", () => {
     expect(sent?.idempotencyKey).toBe("release-number1-attempt2:0");
     expect(sent?.payments).toEqual([
       { to: address, amountZat: 100_000n, memo: "release|attempt2:0" },
-      { to: address, amountZat: 30_000n, memo: null }
+      { to: address, amountZat: 60_000n, memo: null }
     ]);
     const closed = store.getGame("number1");
     expect(closed?.status).toBe("closed");
@@ -184,7 +188,69 @@ describe("number game agent flow", () => {
     expect(closed?.season.winningAttemptId).toBe("attempt2:0");
     expect(closed?.season.payoutAmountZat).toBe("100000");
     expect(closed?.season.payoutTxid).toBe("payouttx");
-    expect(closed?.season.organizerPayoutAmountZat).toBe("30000");
+    expect(closed?.season.organizerPayoutAmountZat).toBe("60000");
+    expect(store.listAttempts("number1")).toHaveLength(3);
+    store.close();
+  });
+
+  it("refunds a fixed pending amount and leaves in-flight fees in the vault", async () => {
+    const store = GameStore.open(":memory:");
+    const rules = gameRulesRecord(
+      {
+        template: "guardian",
+        feeMode: "doubling",
+        baseFeeZat: 71_000n,
+        feeInterval: 10,
+        poolGrows: true,
+        prompt: "rules",
+        range: null,
+        fundingTargetZat: 100_000n
+      },
+      "mainnet"
+    );
+    const game: GameRecord = {
+      id: "refundme",
+      organizerId: null,
+      title: "Cancelled",
+      template: "guardian",
+      status: "cancelling",
+      rules,
+      organizerAddress: address,
+      vaultAddress: address,
+      ufvk: "uview1key",
+      accountId: "acc-2",
+      accountIndex: 2,
+      promptHash: "hash",
+      configHash: "hash",
+      prizeZat: "100000",
+      secretNumber: null,
+      secretSalt: null,
+      commitment: null,
+      revealNumber: null,
+      revealSalt: null,
+      revealedAt: null,
+      season: EMPTY_SEASON,
+      pendingAction: {
+        kind: "refund",
+        address,
+        amountZat: "100000",
+        requestedAt: 1
+      },
+      createdAt: 1,
+      openedAt: 1,
+      closedAt: null
+    };
+    store.insertGame(game);
+    const wallet = new FakeWallet();
+    wallet.spendable = parseZatoshis(130_000n);
+    await runAgentStep(config, wallet, store);
+    expect(wallet.payments).toHaveLength(0);
+    expect(wallet.singleSends).toEqual([
+      `acc-2:refund|refundme:100000:${address}:refund-refundme`
+    ]);
+    const cancelled = store.getGame("refundme");
+    expect(cancelled?.status).toBe("cancelled");
+    expect(cancelled?.season.refundAmountZat).toBe("100000");
     store.close();
   });
 });

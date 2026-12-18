@@ -6,7 +6,7 @@ import type {
   AuthenticationResponseJSON,
   RegistrationResponseJSON
 } from "@simplewebauthn/server";
-import { validateAddress } from "@zug/core";
+import { parseZatoshis, validateAddress } from "@zug/core";
 import { runAgent } from "./agent.js";
 import { AuthService, SESSION_MAX_AGE_SECONDS } from "./auth.js";
 import { loadConfig, type Config } from "./config.js";
@@ -17,14 +17,15 @@ import {
   newSalt,
   numberCommitment,
   randomNumber,
+  refundAmountFor,
   sha256Hex
 } from "./game-rules.js";
 import {
   EMPTY_SEASON,
   type GameRecord,
-  type LegacyState,
   type OrganizerRecord
 } from "./game-types.js";
+import { importLegacyGame } from "./legacy.js";
 import { chooseNumber, SYSTEM } from "./model.js";
 import { buildSnapshot, resolveOrganizerHandle, type SnapshotResponse } from "./snapshot.js";
 import { GameStore } from "./state.js";
@@ -300,59 +301,6 @@ function ensureDefaultGame(config: Config, wallet: WalletService, store: GameSto
   return updated;
 }
 
-async function importLegacyGame(
-  config: Config,
-  store: GameStore,
-  game: GameRecord
-): Promise<GameRecord> {
-  if (store.getMeta("legacy_imported:zug") !== null) return game;
-  if (store.hasAttempts("zug")) {
-    store.setMeta("legacy_imported:zug", "1");
-    return game;
-  }
-  let text: string;
-  try {
-    text = await readFile(config.statePath, "utf8");
-  } catch {
-    return game;
-  }
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(text) as unknown;
-  } catch (error) {
-    console.error("legacy state could not be parsed", error);
-    return game;
-  }
-  if (
-    !isRecord(parsed) ||
-    !Array.isArray(parsed.attempts) ||
-    !Array.isArray(parsed.broadcasts) ||
-    !isRecord(parsed.season)
-  ) {
-    return game;
-  }
-  const legacy = parsed as unknown as LegacyState;
-  const status = legacy.season.status === "closed" ? "closed" : "open";
-  const pendingRelease = legacy.pendingRelease ?? null;
-  const imported: GameRecord = {
-    ...game,
-    status,
-    season: legacy.season,
-    pendingAction:
-      pendingRelease === null
-        ? null
-        : {
-            kind: "release",
-            attemptId: pendingRelease.attemptId,
-            address: pendingRelease.address,
-            requestedAt: pendingRelease.requestedAt
-          },
-    closedAt: status === "closed" ? Date.now() : null
-  };
-  store.importLegacy(imported, legacy);
-  return imported;
-}
-
 function gameSummary(snapshot: SnapshotResponse): Record<string, unknown> {
   const game = snapshot.game;
   return {
@@ -481,7 +429,12 @@ async function createGame(
     openedAt: null,
     closedAt: null
   };
-  context.store.insertGame(game);
+  try {
+    context.store.insertGame(game);
+  } catch (error) {
+    await context.wallet.removeAccount(account.accountId).catch(() => undefined);
+    throw error;
+  }
   const tip = await context.wallet.tip();
   const snapshot = await buildSnapshot(
     context.config,
@@ -735,19 +688,21 @@ async function handleApi(
     if (game?.organizerId !== organizer.id) {
       throw new HttpError(404, "Game not found");
     }
-    if (game.status === "awaiting_funding") {
-      const cancelled: GameRecord = {
-        ...game,
-        status: "cancelled",
-        closedAt: Date.now(),
-        pendingAction: null
-      };
-      context.store.saveGame(cancelled);
-    } else if (
-      game.status === "open" &&
-      context.store.listAttempts(game.id).length === 0 &&
-      game.pendingAction === null
-    ) {
+    const canCancel =
+      game.status === "awaiting_funding" ||
+      (game.status === "open" &&
+        context.store.listAttempts(game.id).length === 0 &&
+        game.pendingAction === null);
+    if (!canCancel) {
+      throw new HttpError(409, "Game can only be cancelled before the first attempt");
+    }
+    const balance = await context.wallet.balance(game.accountId);
+    const refundPrincipal =
+      game.status === "open" && game.prizeZat !== null
+        ? parseZatoshis(BigInt(game.prizeZat))
+        : balance.total;
+    const refundAmount = refundAmountFor(refundPrincipal, context.config.network);
+    if (refundAmount !== null) {
       if (game.organizerAddress === null) throw new HttpError(400, "Missing organizer address");
       const cancelling: GameRecord = {
         ...game,
@@ -755,12 +710,19 @@ async function handleApi(
         pendingAction: {
           kind: "refund",
           address: game.organizerAddress,
+          amountZat: refundAmount.toString(),
           requestedAt: Date.now()
         }
       };
       context.store.saveGame(cancelling);
     } else {
-      throw new HttpError(409, "Game can only be cancelled before the first attempt");
+      const cancelled: GameRecord = {
+        ...game,
+        status: "cancelled",
+        closedAt: Date.now(),
+        pendingAction: null
+      };
+      context.store.saveGame(cancelled);
     }
     const snapshot = await snapshotForGame(context, id, false);
     if (snapshot === null) throw new HttpError(404, "Game not found");

@@ -66,6 +66,7 @@ export type PendingActionRecord =
   | {
       readonly kind: "refund";
       readonly address: string;
+      readonly amountZat: string;
       readonly requestedAt: number;
     };
 

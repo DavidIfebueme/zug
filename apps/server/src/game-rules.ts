@@ -1,4 +1,4 @@
-import { createHash, randomBytes } from "node:crypto";
+import { createHash, randomBytes, randomInt } from "node:crypto";
 import { feeAt, parseZatoshis, type FeeConfig, type Zatoshis } from "@zug/core";
 import type {
   GameRules,
@@ -7,8 +7,8 @@ import type {
 } from "./game-types.js";
 
 export const DUST_FLOOR_ZAT = parseZatoshis(10_000n);
-export const REPLY_COST_ZAT = parseZatoshis(10_000n);
 export const FUNDING_PREFIX = "fund|";
+const REPLY_OUTPUT_ZAT = parseZatoshis(1n);
 
 export function networkFeeReserve(network: "mainnet" | "testnet"): Zatoshis {
   return parseZatoshis(network === "mainnet" ? 20_000n : 400_000n);
@@ -25,9 +25,9 @@ export function minimumFeeZat(
 ): Zatoshis {
   const reserve = networkFeeReserve(network);
   if (template === "guardian") {
-    return parseZatoshis(
-      reserve + DUST_FLOOR_ZAT + (poolGrows ? parseZatoshis(0n) : REPLY_COST_ZAT)
-    );
+    return poolGrows
+      ? parseZatoshis(reserve + DUST_FLOOR_ZAT)
+      : parseZatoshis(reserve + reserve + DUST_FLOOR_ZAT + REPLY_OUTPUT_ZAT);
   }
   return poolGrows
     ? parseZatoshis(10_000n)
@@ -140,9 +140,16 @@ export function newSalt(): string {
 }
 
 export function randomNumber(range: NumberRange): number {
-  const span = range.max - range.min + 1;
-  const value = randomBytes(4).readUInt32BE(0) % span;
-  return range.min + value;
+  return randomInt(range.min, range.max + 1);
+}
+
+export function refundAmountFor(
+  totalZat: bigint,
+  network: "mainnet" | "testnet"
+): Zatoshis | null {
+  const reserve = networkFeeReserve(network) + DUST_FLOOR_ZAT;
+  if (totalZat <= reserve) return null;
+  return parseZatoshis(totalZat - reserve);
 }
 
 export function fundingMemo(gameId: string): string {

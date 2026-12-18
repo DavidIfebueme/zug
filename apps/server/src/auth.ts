@@ -133,9 +133,9 @@ export class AuthService {
   ): Promise<{ readonly organizer: OrganizerRecord; readonly options: PublicKeyCredentialRequestOptionsJSON }> {
     const handle = normalizeHandle(rawHandle);
     const organizer = this.store.getOrganizerByHandle(handle);
-    if (organizer === null) throw new Error("Organizer not found");
+    if (organizer === null) throw new Error("Organizer or passkey not found");
     const credentials = this.store.listCredentials(organizer.id);
-    if (credentials.length === 0) throw new Error("Organizer has no passkey");
+    if (credentials.length === 0) throw new Error("Organizer or passkey not found");
     const options = await generateAuthenticationOptions({
       rpID: this.config.rpId,
       allowCredentials: credentials.map((credential) => ({

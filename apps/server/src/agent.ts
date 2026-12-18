@@ -37,6 +37,7 @@ const REPLY_PREFIX = "reply|";
 const RELEASE_PREFIX = "release|";
 const REFUND_PREFIX = "refund|";
 const PLAYER_PREFIX = "zug|1|";
+const loggedPayoutFailures = new Map<string, string>();
 
 function attemptsBefore(attempts: readonly AttemptRecord[], height: number): number {
   return attempts.filter((attempt) => attempt.blockHeight < height).length;
@@ -80,7 +81,6 @@ function scanAttempts(
   for (const note of notes) {
     const id = `${note.txid}:${String(note.outputIndex)}`;
     if (note.memo.startsWith(PLAYER_PREFIX)) {
-      if (current.pendingAction !== null) continue;
       if (attempts.some((existing) => existing.id === id)) continue;
       let memo;
       try {
@@ -237,7 +237,10 @@ async function executePendingAction(
   const balance = await wallet.balance(game.accountId);
   if (action.kind === "refund") {
     if (balance.spendable <= networkFeeZat + DUST_FLOOR_ZAT) return game;
-    const amount = parseZatoshis(balance.spendable - networkFeeZat - DUST_FLOOR_ZAT);
+    const available = parseZatoshis(balance.spendable - networkFeeZat - DUST_FLOOR_ZAT);
+    const amount = parseZatoshis(BigInt(action.amountZat));
+    if (available < amount) return game;
+    if (amount <= 0n) return game;
     const txid = await wallet.send(
       game.accountId,
       `${REFUND_PREFIX}${game.id}`,
@@ -245,6 +248,7 @@ async function executePendingAction(
       action.address,
       `refund-${game.id}`
     );
+    loggedPayoutFailures.delete(game.id);
     const cancelled: GameRecord = {
       ...game,
       status: "cancelled",
@@ -299,7 +303,9 @@ async function executePendingAction(
     { poolGrows: game.rules.poolGrows, fixedPrizeZat: fixedPrize }
   );
   if (!payout.ok) {
-    if (payout.reason !== "amount-not-positive" && payout.reason !== "prize-not-funded") {
+    const key = `${String(action.requestedAt)}:${payout.reason}`;
+    if (loggedPayoutFailures.get(game.id) !== key) {
+      loggedPayoutFailures.set(game.id, key);
       console.error(`release check failed for ${game.id}: ${payout.reason}`);
     }
     return game;
@@ -324,6 +330,7 @@ async function executePendingAction(
     payments,
     game.id === "zug" ? `release-${target.id}` : `release-${game.id}-${target.id}`
   );
+  loggedPayoutFailures.delete(game.id);
   const closed: GameRecord = {
     ...game,
     status: "closed",
@@ -418,9 +425,11 @@ async function processGuardianAttempt(
           address: target.replyAddress,
           requestedAt: Date.now()
         };
-        store.markAttemptProcessed(game.id, attempt.id);
         const next = { ...game, pendingAction: pending };
-        store.saveGame(next);
+        store.transaction(() => {
+          store.saveGame(next);
+          store.markAttemptProcessed(game.id, attempt.id);
+        });
         return next;
       }
     }
@@ -438,15 +447,20 @@ function processNumberAttempt(
   if (range === null || game.secretNumber === null) throw new Error("Number game is missing its secret");
   const result = evaluateGuess(range, game.secretNumber, attempt.message);
   const localId = `local:${game.id}:${attempt.id}:${result.kind}`;
-  store.upsertBroadcast(game.id, {
+  const broadcast: BroadcastRecord = {
     txid: localId,
     blockHeight: attempt.blockHeight,
     body: result.reply,
     createdAt: Date.now(),
     kind: "hint"
-  });
-  store.markAttemptProcessed(game.id, attempt.id);
-  if (result.kind !== "correct") return game;
+  };
+  if (result.kind !== "correct") {
+    store.transaction(() => {
+      store.upsertBroadcast(game.id, broadcast);
+      store.markAttemptProcessed(game.id, attempt.id);
+    });
+    return game;
+  }
   const pending: PendingActionRecord = {
     kind: "release",
     attemptId: attempt.id,
@@ -460,7 +474,11 @@ function processNumberAttempt(
     revealSalt: game.secretSalt,
     revealedAt: Date.now()
   };
-  store.saveGame(won);
+  store.transaction(() => {
+    store.saveGame(won);
+    store.upsertBroadcast(game.id, broadcast);
+    store.markAttemptProcessed(game.id, attempt.id);
+  });
   return won;
 }
 

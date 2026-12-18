@@ -191,6 +191,14 @@ export class WalletService {
     this.attached.add(accountId);
   }
 
+  async removeAccount(accountId: string): Promise<void> {
+    await this.wallet.accounts.remove({
+      accountId: accountId as AccountId,
+      acknowledge: "deletes-local-history"
+    });
+    this.attached.delete(accountId);
+  }
+
   async sync(): Promise<void> {
     await this.wallet.sync();
   }

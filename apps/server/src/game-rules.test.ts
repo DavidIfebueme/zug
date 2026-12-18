@@ -11,6 +11,7 @@ import {
   newSalt,
   numberCommitment,
   parseFundingMemo,
+  refundAmountFor,
   sha256Hex,
   validateGameRules
 } from "./game-rules.js";
@@ -21,11 +22,16 @@ const range = { min: 1, max: 10, hints: true } as const;
 describe("game rules", () => {
   it("sets fee floors for each template and pool mode", () => {
     expect(minimumFeeZat("guardian", true, mainnet)).toBe(30_000n);
-    expect(minimumFeeZat("guardian", false, mainnet)).toBe(40_000n);
+    expect(minimumFeeZat("guardian", false, mainnet)).toBe(50_001n);
     expect(minimumFeeZat("number_guess", true, mainnet)).toBe(10_000n);
     expect(minimumFeeZat("number_guess", false, mainnet)).toBe(30_000n);
     expect(minimumFeeZat("number_guess", false, "testnet")).toBe(410_000n);
     expect(minimumFundingZat(mainnet)).toBe(100_000n);
+  });
+
+  it("computes a fixed refund that leaves the fee reserve untouched", () => {
+    expect(refundAmountFor(30_000n, mainnet)).toBeNull();
+    expect(refundAmountFor(130_000n, mainnet)).toBe(100_000n);
   });
 
   it("validates a guardian rules record", () => {
