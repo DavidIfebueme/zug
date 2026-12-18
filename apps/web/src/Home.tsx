@@ -6,8 +6,8 @@ import { useCopy } from "./use-copy";
 import { useGames } from "./use-games";
 import { useSnapshot } from "./use-snapshot";
 
-const lineOne = ["Host", "ZEC"] as const;
-const lineTwo = ["x", "AI", "games"] as const;
+const lineOne = ["Host", "ZEC", "x", "AI"] as const;
+const lineTwo = ["games"] as const;
 
 export function Home(): ReactElement {
   const { snapshot, offline } = useSnapshot();
@@ -59,7 +59,7 @@ export function Home(): ReactElement {
                   <span
                     className="slam"
                     key={word}
-                    style={{ animationDelay: `${String((index + 3) * 0.35)}s` }}
+                    style={{ animationDelay: `${String((index + lineOne.length) * 0.35)}s` }}
                   >
                     {word}
                   </span>
