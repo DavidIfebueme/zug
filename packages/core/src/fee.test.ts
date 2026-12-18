@@ -18,6 +18,11 @@ describe("fee", () => {
     expect(feeAt(config, 500, 0)).toBe(200_000_000n);
   });
 
+  it("keeps a flat fee when doubling is disabled", () => {
+    expect(feeAt({ ...config, doubling: false }, 0, 0)).toBe(50_000_000n);
+    expect(feeAt({ ...config, doubling: false }, 10_000, 0)).toBe(50_000_000n);
+  });
+
   it("adds a time step", () => {
     expect(feeAt(config, 0, 59)).toBe(50_000_000n);
     expect(feeAt(config, 0, 60)).toBe(51_000_000n);

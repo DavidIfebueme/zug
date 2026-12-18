@@ -10,6 +10,11 @@ export interface PayoutPolicyConfig {
   readonly delayMs: number;
 }
 
+export interface PoolPayoutRules {
+  readonly poolGrows: boolean;
+  readonly fixedPrizeZat: Zatoshis;
+}
+
 export interface SeasonState {
   readonly status: SeasonStatus;
   readonly sealedAttempts: number;
@@ -42,11 +47,21 @@ export type PayoutRejection =
   | "pending-request"
   | "not-enough-attempts"
   | "amount-not-positive"
+  | "prize-not-funded"
   | "request-missing"
   | "delay-not-elapsed";
 
 export type PayoutDecision =
   | { readonly ok: true; readonly amountZat: Zatoshis; readonly executeAfter: number }
+  | { readonly ok: false; readonly reason: PayoutRejection };
+
+export type SplitPayoutDecision =
+  | {
+      readonly ok: true;
+      readonly winnerAmountZat: Zatoshis;
+      readonly organizerAmountZat: Zatoshis;
+      readonly executeAfter: number;
+    }
   | { readonly ok: false; readonly reason: PayoutRejection };
 
 export function validatePayoutConfig(config: PayoutPolicyConfig): void {
@@ -58,8 +73,15 @@ export function validatePayoutConfig(config: PayoutPolicyConfig): void {
   }
 }
 
-export function evaluatePayout(context: PayoutContext, config: PayoutPolicyConfig): PayoutDecision {
+export function evaluateSplitPayout(
+  context: PayoutContext,
+  config: PayoutPolicyConfig,
+  rules: PoolPayoutRules
+): SplitPayoutDecision {
   validatePayoutConfig(config);
+  if (rules.fixedPrizeZat < 0n) {
+    throw new RangeError("fixedPrizeZat must be a non-negative integer");
+  }
   if (context.season.status !== "open") return { ok: false, reason: "season-not-open" };
   if (context.attempt.status !== "sealed") return { ok: false, reason: "attempt-not-sealed" };
   if (context.attempt.replyAddress !== context.noteReplyAddress) {
@@ -75,12 +97,38 @@ export function evaluatePayout(context: PayoutContext, config: PayoutPolicyConfi
   if (context.spendableZat <= context.networkFeeZat + config.dustFloorZat) {
     return { ok: false, reason: "amount-not-positive" };
   }
-  const amountZat = parseZatoshis(context.spendableZat - context.networkFeeZat - config.dustFloorZat);
-  if (context.phase === "request") {
-    return { ok: true, amountZat, executeAfter: context.now + config.delayMs };
+  const remaining = parseZatoshis(
+    context.spendableZat - context.networkFeeZat - config.dustFloorZat
+  );
+  if (!rules.poolGrows && remaining < rules.fixedPrizeZat) {
+    return { ok: false, reason: "prize-not-funded" };
   }
-  if (context.requestedAt === null) return { ok: false, reason: "request-missing" };
-  const executeAfter = context.requestedAt + config.delayMs;
-  if (context.now < executeAfter) return { ok: false, reason: "delay-not-elapsed" };
-  return { ok: true, amountZat, executeAfter };
+  const executeAfter =
+    context.phase === "request"
+      ? context.now + config.delayMs
+      : context.requestedAt === null
+        ? null
+        : context.requestedAt + config.delayMs;
+  if (executeAfter === null) return { ok: false, reason: "request-missing" };
+  if (context.phase === "execute" && context.now < executeAfter) {
+    return { ok: false, reason: "delay-not-elapsed" };
+  }
+  const winnerAmountZat = rules.poolGrows ? remaining : rules.fixedPrizeZat;
+  const organizerAmountZat = rules.poolGrows
+    ? parseZatoshis(0n)
+    : parseZatoshis(remaining - rules.fixedPrizeZat);
+  return { ok: true, winnerAmountZat, organizerAmountZat, executeAfter };
+}
+
+export function evaluatePayout(context: PayoutContext, config: PayoutPolicyConfig): PayoutDecision {
+  const decision = evaluateSplitPayout(context, config, {
+    poolGrows: true,
+    fixedPrizeZat: parseZatoshis(0n)
+  });
+  if (!decision.ok) return decision;
+  return {
+    ok: true,
+    amountZat: decision.winnerAmountZat,
+    executeAfter: decision.executeAfter
+  };
 }

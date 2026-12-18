@@ -1,5 +1,6 @@
 export {
   evaluatePayout,
+  evaluateSplitPayout,
   validatePayoutConfig,
   type AttemptState,
   type AttemptStatus,
@@ -8,6 +9,8 @@ export {
   type PayoutPhase,
   type PayoutPolicyConfig,
   type PayoutRejection,
+  type PoolPayoutRules,
   type SeasonState,
-  type SeasonStatus
+  type SeasonStatus,
+  type SplitPayoutDecision
 } from "./payout.js";
