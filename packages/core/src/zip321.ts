@@ -29,10 +29,30 @@ export interface Zip321Request {
   readonly memo: Memo;
 }
 
+export interface Zip321TextRequest {
+  readonly address: string;
+  readonly amountZat: Zatoshis;
+  readonly memoText: string;
+  readonly label?: string;
+}
+
+const encoder = new TextEncoder();
+
 export function buildZip321(request: Zip321Request): string {
   if (request.address.length === 0) throw new RangeError("Address is required");
   const memo = base64url(encodeMemo(request.memo));
   const amount = formatZec(request.amountZat);
   const message = encodeURIComponent("ZUG attempt");
+  return `zcash:${request.address}?amount=${amount}&memo=${memo}&message=${message}`;
+}
+
+export function buildZip321Text(request: Zip321TextRequest): string {
+  if (request.address.length === 0) throw new RangeError("Address is required");
+  const bytes = encoder.encode(request.memoText);
+  if (bytes.length === 0) throw new RangeError("Memo is required");
+  if (bytes.length > 512) throw new RangeError("Memo exceeds 512 bytes");
+  const memo = base64url(bytes);
+  const amount = formatZec(request.amountZat);
+  const message = encodeURIComponent(request.label ?? "ZUG game funding");
   return `zcash:${request.address}?amount=${amount}&memo=${memo}&message=${message}`;
 }

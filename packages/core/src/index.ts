@@ -22,4 +22,10 @@ export {
 
 export { validateAddress, type AddressNetwork } from "./address.js";
 
-export { base64url, buildZip321, type Zip321Request } from "./zip321.js";
+export {
+  base64url,
+  buildZip321,
+  buildZip321Text,
+  type Zip321Request,
+  type Zip321TextRequest
+} from "./zip321.js";

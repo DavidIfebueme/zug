@@ -3,6 +3,7 @@ import fc from "fast-check";
 import { parseZatoshis } from "@zug/core";
 import {
   evaluatePayout,
+  evaluateSplitPayout,
   validatePayoutConfig,
   type PayoutContext,
   type PayoutPolicyConfig
@@ -159,6 +160,27 @@ describe("payout policy", () => {
         expect(decision.amountZat + parseZatoshis(100_000n) + config.dustFloorZat).toBe(spendable);
       })
     );
+  });
+
+  it("splits a fixed prize and the organizer remainder", () => {
+    const decision = evaluateSplitPayout(context(), config, {
+      poolGrows: false,
+      fixedPrizeZat: parseZatoshis(4_000_000n)
+    });
+    expect(decision).toEqual({
+      ok: true,
+      winnerAmountZat: 4_000_000n,
+      organizerAmountZat: 5_899_000n,
+      executeAfter: 1_600_000
+    });
+  });
+
+  it("rejects a fixed prize the vault cannot cover", () => {
+    const decision = evaluateSplitPayout(context(), config, {
+      poolGrows: false,
+      fixedPrizeZat: parseZatoshis(9_900_000n)
+    });
+    expect(decision).toEqual({ ok: false, reason: "prize-not-funded" });
   });
 
   it("rejects an invalid config", () => {
