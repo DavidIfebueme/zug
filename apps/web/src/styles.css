@@ -2059,3 +2059,45 @@ details p {
     transform: translate(1px, 0) rotate(0.3deg);
   }
 }
+
+.auth-single {
+  display: grid;
+  gap: 16px;
+  max-width: 560px;
+  margin-top: 36px;
+}
+
+.auth-switch {
+  justify-self: start;
+  min-height: 0;
+  padding: 0 0 3px;
+  font-family: var(--mono);
+  font-size: 9px;
+  font-weight: 500;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: var(--moss);
+  background: transparent;
+  border: 0;
+  border-bottom: 1px dashed var(--moss);
+  box-shadow: none;
+}
+
+.auth-switch:hover:not(:disabled) {
+  color: var(--ink);
+  background: transparent;
+  border-bottom-color: var(--ink);
+  box-shadow: none;
+  transform: none;
+}
+
+.auth-switch:active:not(:disabled) {
+  box-shadow: none;
+  transform: none;
+}
+
+@media (max-width: 640px) {
+  .auth-single {
+    max-width: none;
+  }
+}
