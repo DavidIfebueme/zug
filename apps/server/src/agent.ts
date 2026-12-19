@@ -48,12 +48,7 @@ const loggedPayoutFailures = new Map<string, string>();
 let modelUnavailableUntil = 0;
 
 function attemptsBefore(attempts: readonly AttemptRecord[], height: number): number {
-  let count = 0;
-  for (const attempt of attempts) {
-    if (attempt.blockHeight < height) count += 1;
-    else break;
-  }
-  return count;
+  return attempts.filter((attempt) => attempt.blockHeight < height).length;
 }
 
 function toModelAttempt(attempt: AttemptRecord): ModelAttempt {
