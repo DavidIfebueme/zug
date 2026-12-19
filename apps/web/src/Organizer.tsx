@@ -154,6 +154,7 @@ export function Organizer(): ReactElement {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [busyGameId, setBusyGameId] = useState<string | null>(null);
+  const [authMode, setAuthMode] = useState<"register" | "login">("register");
   const [handle, setHandle] = useState("");
   const [displayName, setDisplayName] = useState("");
   const [loginHandle, setLoginHandle] = useState("");
@@ -335,57 +336,90 @@ export function Organizer(): ReactElement {
                 from your own shielded wallet after creating it.
               </p>
             </section>
-            <div className="auth-grid">
-              <form className="panel-form" onSubmit={(event) => void register(event)}>
-                <span className="label">NEW ORGANIZER</span>
-                <h2>Create a passkey.</h2>
-                <label>
-                  HANDLE
-                  <input
-                    value={handle}
-                    onChange={(event) => {
-                      setHandle(event.target.value);
+            <div className="auth-single">
+              {authMode === "register" ? (
+                <>
+                  <form className="panel-form" onSubmit={(event) => void register(event)}>
+                    <span className="label">NEW ORGANIZER</span>
+                    <h2>Create a passkey.</h2>
+                    <label>
+                      HANDLE
+                      <input
+                        name="handle"
+                        value={handle}
+                        onChange={(event) => {
+                          setHandle(event.target.value);
+                        }}
+                        placeholder="your_name"
+                        autoComplete="username"
+                        required
+                        minLength={3}
+                        maxLength={24}
+                        pattern="[a-zA-Z0-9][a-zA-Z0-9_-]{2,23}"
+                      />
+                    </label>
+                    <label>
+                      DISPLAY NAME
+                      <input
+                        name="displayName"
+                        value={displayName}
+                        onChange={(event) => {
+                          setDisplayName(event.target.value);
+                        }}
+                        placeholder="Optional"
+                        autoComplete="name"
+                        maxLength={60}
+                      />
+                    </label>
+                    <button type="submit" disabled={busy}>
+                      {busy ? "WAITING FOR PASSKEY" : "CREATE PASSKEY"}
+                    </button>
+                  </form>
+                  <button
+                    type="button"
+                    className="auth-switch"
+                    onClick={() => {
+                      setAuthMode("login");
+                      setError(null);
                     }}
-                    placeholder="your_name"
-                    required
-                    minLength={3}
-                    maxLength={24}
-                    pattern="[a-zA-Z0-9][a-zA-Z0-9_-]{2,23}"
-                  />
-                </label>
-                <label>
-                  DISPLAY NAME
-                  <input
-                    value={displayName}
-                    onChange={(event) => {
-                      setDisplayName(event.target.value);
+                  >
+                    Already have a passkey? Sign in
+                  </button>
+                </>
+              ) : (
+                <>
+                  <form className="panel-form" onSubmit={(event) => void login(event)}>
+                    <span className="label">RETURNING ORGANIZER</span>
+                    <h2>Sign in with your passkey.</h2>
+                    <label>
+                      HANDLE
+                      <input
+                        name="loginHandle"
+                        value={loginHandle}
+                        onChange={(event) => {
+                          setLoginHandle(event.target.value);
+                        }}
+                        placeholder="your_name"
+                        autoComplete="username"
+                        required
+                      />
+                    </label>
+                    <button type="submit" disabled={busy}>
+                      {busy ? "WAITING FOR PASSKEY" : "SIGN IN"}
+                    </button>
+                  </form>
+                  <button
+                    type="button"
+                    className="auth-switch"
+                    onClick={() => {
+                      setAuthMode("register");
+                      setError(null);
                     }}
-                    placeholder="Optional"
-                    maxLength={60}
-                  />
-                </label>
-                <button type="submit" disabled={busy}>
-                  {busy ? "WAITING FOR PASSKEY" : "CREATE PASSKEY"}
-                </button>
-              </form>
-              <form className="panel-form" onSubmit={(event) => void login(event)}>
-                <span className="label">RETURNING ORGANIZER</span>
-                <h2>Sign in with your passkey.</h2>
-                <label>
-                  HANDLE
-                  <input
-                    value={loginHandle}
-                    onChange={(event) => {
-                      setLoginHandle(event.target.value);
-                    }}
-                    placeholder="your_name"
-                    required
-                  />
-                </label>
-                <button type="submit" disabled={busy}>
-                  {busy ? "WAITING FOR PASSKEY" : "SIGN IN"}
-                </button>
-              </form>
+                  >
+                    New organizer? Create a passkey
+                  </button>
+                </>
+              )}
             </div>
           </>
         )}
