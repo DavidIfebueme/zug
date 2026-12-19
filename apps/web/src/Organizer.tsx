@@ -7,6 +7,7 @@ import {
 } from "react";
 import QRCode from "qrcode";
 import {
+  browserSupportsWebAuthn,
   startAuthentication,
   startRegistration
 } from "@simplewebauthn/browser";
@@ -161,6 +162,28 @@ export function Organizer(): ReactElement {
   const [loginHandle, setLoginHandle] = useState("");
   const [form, setForm] = useState<GameForm>(initialForm);
   const [selectedId, setSelectedId] = useState<string | null>(null);
+  const hostname = window.location.hostname;
+  const passkeyHostOk =
+    hostname === "zugzec.xyz" ||
+    hostname === "www.zugzec.xyz" ||
+    hostname === "localhost" ||
+    hostname === "127.0.0.1";
+  const webAuthnAvailable = browserSupportsWebAuthn();
+
+  const passkeyError = (cause: unknown, action: "create" | "sign in"): string => {
+    if (cause instanceof Error) {
+      if (cause.name === "NotAllowedError") {
+        return action === "create"
+          ? "No passkey was created. The prompt was cancelled, timed out, or this device has no passkey provider available."
+          : "Passkey sign-in was cancelled or timed out.";
+      }
+      if (cause.name === "SecurityError") {
+        return "This page cannot use a passkey. Open https://zugzec.xyz directly.";
+      }
+      return cause.message;
+    }
+    return action === "create" ? "Passkey registration failed" : "Passkey login failed";
+  };
 
   const loadOrganizer = useCallback(async (): Promise<void> => {
     try {
@@ -188,8 +211,18 @@ export function Organizer(): ReactElement {
     };
   }, [authenticated, loadOrganizer]);
 
+  const passkeyReady = passkeyHostOk && webAuthnAvailable;
+
   const register = async (event: SubmitEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault();
+    if (!passkeyReady) {
+      setError(
+        !passkeyHostOk
+          ? "Open https://zugzec.xyz directly to create a passkey."
+          : "This browser does not expose passkeys. Use a device with passkeys enabled or a security key."
+      );
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -198,7 +231,7 @@ export function Organizer(): ReactElement {
       await organizerRegisterVerify(handle, response);
       await loadOrganizer();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Passkey registration failed");
+      setError(passkeyError(cause, "create"));
     } finally {
       setBusy(false);
     }
@@ -206,6 +239,14 @@ export function Organizer(): ReactElement {
 
   const login = async (event: SubmitEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault();
+    if (!passkeyReady) {
+      setError(
+        !passkeyHostOk
+          ? "Open https://zugzec.xyz directly to sign in with a passkey."
+          : "This browser does not expose passkeys. Use a device with passkeys enabled or a security key."
+      );
+      return;
+    }
     setBusy(true);
     setError(null);
     try {
@@ -214,7 +255,7 @@ export function Organizer(): ReactElement {
       await organizerLoginVerify(loginHandle, response);
       await loadOrganizer();
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : "Passkey login failed");
+      setError(passkeyError(cause, "sign in"));
     } finally {
       setBusy(false);
     }
@@ -332,7 +373,7 @@ export function Organizer(): ReactElement {
       </header>
 
       <main className="organizer-page">
-        {error !== null && <p className="error-banner">{error}</p>}
+        {error !== null && session !== null && <p className="error-banner">{error}</p>}
         {!checked && <p className="empty">Checking organizer session…</p>}
 
         {checked && session === null && (
@@ -345,6 +386,19 @@ export function Organizer(): ReactElement {
                 from your own shielded wallet after creating it.
               </p>
             </section>
+            {!passkeyHostOk && (
+              <p className="auth-warning">
+                Passkeys only work on https://zugzec.xyz. This preview URL cannot create or sign in
+                to an organizer account.
+              </p>
+            )}
+            {passkeyHostOk && !webAuthnAvailable && (
+              <p className="auth-warning">
+                This browser does not expose passkeys. Use HTTPS Chrome or Safari on a device with
+                screen lock and passkeys enabled, or connect a security key.
+              </p>
+            )}
+            {error !== null && <p className="error-banner auth-error">{error}</p>}
             <div className="auth-single">
               {authMode === "register" ? (
                 <>
@@ -380,7 +434,7 @@ export function Organizer(): ReactElement {
                         maxLength={60}
                       />
                     </label>
-                    <button type="submit" disabled={busy}>
+                    <button type="submit" disabled={busy || !passkeyReady}>
                       {busy ? "WAITING FOR PASSKEY" : "CREATE PASSKEY"}
                     </button>
                   </form>
@@ -413,7 +467,7 @@ export function Organizer(): ReactElement {
                         required
                       />
                     </label>
-                    <button type="submit" disabled={busy}>
+                    <button type="submit" disabled={busy || !passkeyReady}>
                       {busy ? "WAITING FOR PASSKEY" : "SIGN IN"}
                     </button>
                   </form>
