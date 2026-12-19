@@ -5,6 +5,7 @@ export interface FeeConfig {
   readonly interval: number;
   readonly timeStepZat: Zatoshis;
   readonly timeStepMinutes: number;
+  readonly doubling?: boolean;
 }
 
 export function feeAt(config: FeeConfig, attemptsBefore: number, minutesElapsed: number): Zatoshis {
@@ -20,7 +21,7 @@ export function feeAt(config: FeeConfig, attemptsBefore: number, minutesElapsed:
   if (!Number.isFinite(minutesElapsed) || minutesElapsed < 0) {
     throw new RangeError("minutesElapsed must be non-negative");
   }
-  const doublings = Math.floor(attemptsBefore / config.interval);
+  const doublings = config.doubling === false ? 0 : Math.floor(attemptsBefore / config.interval);
   const base = config.baseZat << BigInt(doublings);
   const steps = Math.floor(minutesElapsed / config.timeStepMinutes);
   return parseZatoshis(base + BigInt(steps) * config.timeStepZat);

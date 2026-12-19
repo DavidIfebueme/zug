@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
-import { fetchSnapshot } from "./api";
+import { fetchGame, fetchSnapshot } from "./api";
 import type { Snapshot } from "./types";
 
-export function useSnapshot(): {
+export function useSnapshot(gameId?: string): {
   readonly snapshot: Snapshot | null;
   readonly offline: string | null;
 } {
@@ -13,7 +13,7 @@ export function useSnapshot(): {
     let active = true;
     const load = async (): Promise<void> => {
       try {
-        const next = await fetchSnapshot();
+        const next = gameId === undefined ? await fetchSnapshot() : await fetchGame(gameId);
         if (active) {
           setSnapshot(next);
           setOffline(null);
@@ -30,7 +30,7 @@ export function useSnapshot(): {
       active = false;
       window.clearInterval(timer);
     };
-  }, []);
+  }, [gameId]);
 
   return { snapshot, offline };
 }

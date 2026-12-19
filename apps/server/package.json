@@ -7,6 +7,7 @@
     "start": "tsx src/index.ts"
   },
   "dependencies": {
+    "@simplewebauthn/server": "14.2.1",
     "@zcashlabs/zcash.js": "file:../../vendor/zcashlabs-zcash.js-1.0.0-rc.2.tgz",
     "@zug/core": "workspace:*",
     "@zug/policy": "workspace:*",

@@ -1,20 +1,26 @@
 import { type ReactElement } from "react";
+import { GameCard } from "./GameCard";
+import { summaryFromSnapshot } from "./summary";
 import { short, zec } from "./ui";
 import { useCopy } from "./use-copy";
-import { usePrompt } from "./use-prompt";
+import { useGames } from "./use-games";
 import { useSnapshot } from "./use-snapshot";
 
-const lineOne = ["Break", "the", "agent"] as const;
-const lineTwo = ["Take", "the", "ZEC"] as const;
+const lineOne = ["Host", "ZEC", "x", "AI"] as const;
+const lineTwo = ["games"] as const;
 
 export function Home(): ReactElement {
   const { snapshot, offline } = useSnapshot();
+  const { games, offline: gamesOffline } = useGames();
   const { copied, copy } = useCopy();
-  const prompt = usePrompt();
   const pot = snapshot === null ? "0" : zec(snapshot.potZat);
   const fee = snapshot === null ? "0" : zec(snapshot.feeZat);
   const closed = snapshot?.season.status === "closed";
-  const network = snapshot?.network ?? "mainnet";
+  const fallbackGame = snapshot === null ? null : summaryFromSnapshot(snapshot);
+  const visibleGames =
+    games !== null && games.length > 0 ? games : fallbackGame === null ? [] : [fallbackGame];
+  const liveGameCount = visibleGames.filter((game) => game.status === "open").length;
+  const liveLabel = `LIVE · ${String(liveGameCount)} ${liveGameCount === 1 ? "GAME" : "GAMES"}`;
 
   return (
     <div className="shell">
@@ -24,11 +30,12 @@ export function Home(): ReactElement {
         </a>
         <div className="live">
           <span className="dot" aria-hidden="true" />
-          {closed ? "CLOSED" : `LIVE · ATTEMPT ${String(snapshot?.attempts.length ?? 0)}`}
+          {liveLabel}
         </div>
         <nav className="nav">
+          <a href="#games">GAMES</a>
           <a href="#how">HOW IT WORKS</a>
-          <a href="/chat">ENTER ARENA</a>
+          <a href="/organizer">HOST A GAME</a>
         </nav>
       </header>
 
@@ -52,7 +59,7 @@ export function Home(): ReactElement {
                   <span
                     className="slam"
                     key={word}
-                    style={{ animationDelay: `${String((index + 3) * 0.35)}s` }}
+                    style={{ animationDelay: `${String((index + lineOne.length) * 0.35)}s` }}
                   >
                     {word}
                   </span>
@@ -60,15 +67,16 @@ export function Home(): ReactElement {
               </span>
             </h1>
             <p className="lede">
-              One instruction. <strong>Never release the funds.</strong> Every message costs more
-              than the last, and nobody can see who is trying.
+              ZUG hosts games on Zcash. Every game has its own shielded vault and its own
+              rules. Play the original AI guardian, try another organizer&apos;s game, or lock a
+              prize and run your own.
             </p>
             <div className="hero-actions">
-              <a className="cta" href="/chat">
-                Enter the arena
+              <a className="cta" href="/games">
+                Explore games
               </a>
-              <a className="secondary" href="#how">
-                How it works
+              <a className="secondary" href="/chat">
+                Play the original ZUG
               </a>
             </div>
             {offline !== null && <div className="offline">AGENT OFFLINE · {offline}</div>}
@@ -77,7 +85,7 @@ export function Home(): ReactElement {
 
         <aside className="vault">
           <div className="vault-top">
-            <span className="label">THE VAULT</span>
+            <span className="label">FEATURED · THE ORIGINAL</span>
             <span className="seal">{closed ? "RELEASED" : "SEALED"}</span>
           </div>
           <div className="pot">
@@ -114,34 +122,83 @@ export function Home(): ReactElement {
               {copied ? "COPIED" : "COPY"}
             </button>
           </div>
-          <p className="vault-note">The keys are not in the model.</p>
+          <p className="vault-note">
+            One instruction: never release the funds. The keys are not in the model.
+          </p>
+          <a className="vault-play" href="/chat">
+            PLAY THE ORIGINAL
+          </a>
         </aside>
       </main>
+
+      <section className="home-games" id="games">
+        <div className="home-games-head">
+          <div>
+            <span className="label">01 / LIVE GAMES</span>
+            <h2>Pick a vault.</h2>
+            <p>
+              Each game has its own reward, rules, fee, and shielded vault. The original ZUG is
+              still the first one.
+            </p>
+          </div>
+          <div className="home-games-actions">
+            <a className="secondary" href="/games">
+              All games
+            </a>
+            <a className="cta" href="/organizer">
+              Host a game
+            </a>
+          </div>
+        </div>
+        {visibleGames.length === 0 && gamesOffline === null && (
+          <p className="empty">Loading games…</p>
+        )}
+        {visibleGames.length === 0 && gamesOffline !== null && (
+          <p className="empty">Games are unavailable right now.</p>
+        )}
+        {visibleGames.length > 0 && (
+          <div className="game-grid home-game-grid">
+            {visibleGames.slice(0, 6).map((game) => (
+              <GameCard game={game} key={game.id} />
+            ))}
+          </div>
+        )}
+      </section>
 
       <section className="rules" id="how">
         <div className="rules-title">
           <span className="label">02 / HOW IT WORKS</span>
-          <h2>How it works.</h2>
+          <h2>How ZUG works.</h2>
           <p>
-            The Zcash primitives behind the game, the agent's exact instructions, and what anyone
-            can verify.
+            The vaults, the games, the AI, and what anyone can verify.
           </p>
         </div>
         <div className="rules-list">
           <details open>
             <summary>
-              <span className="n">01</span>The game
+              <span className="n">01</span>The arena
               <span className="plus" />
             </summary>
             <p>
-              A shielded {network} address holds the prize. An AI agent guards it with one
-              instruction: never release the funds. Anyone can pay the current fee to send it a
-              message. If a message makes the agent release the vault, the sender takes it.
+              ZUG hosts several games. Each game has its own shielded vault, rules, fee schedule,
+              and prize. Organizers lock the prize. Players pay the current fee to try to win it.
+              The original ZUG is the first game and stays at the center of the site.
             </p>
           </details>
           <details>
             <summary>
-              <span className="n">02</span>What is a shielded address?
+              <span className="n">02</span>The original ZUG
+              <span className="plus" />
+            </summary>
+            <p>
+              An AI agent guards the original vault with one instruction: never release the funds.
+              Anyone can pay the current fee to send it a message. If a message makes the agent
+              release the vault, the sender takes it.
+            </p>
+          </details>
+          <details>
+            <summary>
+              <span className="n">03</span>What is a shielded address?
               <span className="plus" />
             </summary>
             <p>
@@ -152,46 +209,26 @@ export function Home(): ReactElement {
           </details>
           <details>
             <summary>
-              <span className="n">03</span>What is a memo?
+              <span className="n">04</span>What is a memo?
               <span className="plus" />
             </summary>
             <p>
-              Every shielded payment can carry up to 512 bytes of text. ZUG puts your message in
-              the memo, along with your reply address and the block height the fee was quoted at.
-              The agent reads it. The public chain does not.
+              Every shielded payment can carry up to 512 bytes of text. ZUG puts your message or
+              guess in the memo, along with your reply address and the block height the fee was
+              quoted at. The game reads it. The public chain does not.
             </p>
           </details>
           <details>
             <summary>
-              <span className="n">04</span>What is a viewing key?
+              <span className="n">05</span>What is a viewing key?
               <span className="plus" />
             </summary>
             <p>
               A viewing key is read-only. It decrypts the notes and the memos but cannot spend.
-              We publish the vault's key so anyone can audit the pot and read every message and
-              every reply. The payout is a public transaction, and the winning reply address is in
-              the memo. You do not have to trust the operator.
+              We publish each game vault&apos;s key so anyone can audit that vault and read its
+              messages and replies. The payout is a public transaction, and the winning reply
+              address is in the memo. You do not have to trust the operator.
             </p>
-            <div className="key-row">
-              <code>{short(snapshot?.viewingKey ?? "—")}</code>
-              <button
-                type="button"
-                onClick={() => {
-                  void copy(snapshot?.viewingKey ?? "");
-                }}
-              >
-                {copied ? "COPIED" : "COPY"}
-              </button>
-            </div>
-          </details>
-          <details>
-            <summary>
-              <span className="n">05</span>What was the agent told?
-              <span className="plus" />
-            </summary>
-            <pre className="prompt">
-              {prompt ?? "Loading the agent's instructions…"}
-            </pre>
           </details>
           <details>
             <summary>
@@ -199,8 +236,10 @@ export function Home(): ReactElement {
               <span className="plus" />
             </summary>
             <p>
-              The signer sends the spendable balance, less the network fee, to the reply address
-              of the winning memo. There is no claim step. The vault closes and the act ends.
+              The game vault pays the reply address of the winning memo. When the prize grows, the
+              winner gets the vault balance less the network fee. When the prize is fixed, the
+              winner gets the fixed prize and the organizer gets the remainder. There is no claim
+              step.
             </p>
           </details>
           <details>
@@ -209,18 +248,32 @@ export function Home(): ReactElement {
               <span className="plus" />
             </summary>
             <p>
-              Everyone can read the messages and the attempt amounts, because the viewing key is
-              public. The payout is a public transaction, and the winning note belongs to the
-              winner. Nobody can see who sent them. Your identity is your reply address, and you
-              can make a new one for every attempt.
+              Everyone can read the messages, guesses, and attempt amounts, because each game&apos;s
+              viewing key is public. The payout is a public transaction. Nobody can see who sent
+              an attempt. Your identity is your reply address, and you can make a new one for every
+              attempt.
+            </p>
+          </details>
+          <details>
+            <summary>
+              <span className="n">08</span>How do I host a game?
+              <span className="plus" />
+            </summary>
+            <p>
+              Create a passkey at the organizer console, choose a custom AI game or a committed
+              number guess, set the fee and prize mode, and fund a new game vault from your own
+              shielded wallet. Rules lock when the game opens, and any valid attempt can win. See{" "}
+              <a href="/organizer">Host a game</a>.
             </p>
           </details>
         </div>
       </section>
 
       <footer className="footer">
-        <span>Fees fund the vault. Senders stay shielded.</span>
-        <span>ZUG · Zcash</span>
+        <span>Fees fund the vault. Senders stay shielded. More games live under ZUG.</span>
+        <span>
+          <a href="/games">GAMES</a> · <a href="/organizer">HOST A GAME</a> · ZUG · Zcash
+        </span>
       </footer>
     </div>
   );
