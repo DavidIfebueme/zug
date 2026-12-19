@@ -4,11 +4,11 @@ import { DatabaseSync } from "node:sqlite";
 import type {
   AttemptRecord,
   BroadcastRecord,
-  CredentialRecord,
   GameRecord,
   GameStatus,
   GameTemplate,
   OrganizerRecord,
+  OtpRecord,
   PendingActionRecord,
   SeasonRecord
 } from "./game-types.js";
@@ -64,18 +64,42 @@ interface BroadcastRow {
 
 interface OrganizerRow {
   readonly id: string;
+  readonly email: string | null;
   readonly handle: string;
   readonly display_name: string;
   readonly created_at: number;
 }
 
-interface CredentialRow {
-  readonly id: string;
-  readonly organizer_id: string;
-  readonly public_key: string;
-  readonly counter: number;
-  readonly transports_json: string;
-  readonly created_at: number;
+interface OtpRow {
+  readonly email: string;
+  readonly code_hash: string;
+  readonly expires_at: number;
+  readonly attempts: number;
+  readonly last_sent_at: number;
+  readonly window_start: number;
+  readonly send_count: number;
+}
+
+function rowToOrganizer(row: OrganizerRow): OrganizerRecord {
+  return {
+    id: row.id,
+    email: row.email ?? "",
+    handle: row.handle,
+    displayName: row.display_name,
+    createdAt: row.created_at
+  };
+}
+
+function rowToOtp(row: OtpRow): OtpRecord {
+  return {
+    email: row.email,
+    codeHash: row.code_hash,
+    expiresAt: row.expires_at,
+    attempts: row.attempts,
+    lastSentAt: row.last_sent_at,
+    windowStart: row.window_start,
+    sendCount: row.send_count
+  };
 }
 
 function rowToGame(row: GameRow): GameRecord {
@@ -158,24 +182,19 @@ export class GameStore {
       );
       CREATE TABLE IF NOT EXISTS organizers (
         id TEXT PRIMARY KEY,
+        email TEXT,
         handle TEXT NOT NULL UNIQUE,
         display_name TEXT NOT NULL,
         created_at INTEGER NOT NULL
       );
-      CREATE TABLE IF NOT EXISTS credentials (
-        id TEXT PRIMARY KEY,
-        organizer_id TEXT NOT NULL REFERENCES organizers(id),
-        public_key TEXT NOT NULL,
-        counter INTEGER NOT NULL,
-        transports_json TEXT NOT NULL,
-        created_at INTEGER NOT NULL
-      );
-      CREATE TABLE IF NOT EXISTS webauthn_challenges (
-        organizer_id TEXT NOT NULL,
-        purpose TEXT NOT NULL,
-        challenge TEXT NOT NULL,
+      CREATE TABLE IF NOT EXISTS email_otps (
+        email TEXT PRIMARY KEY,
+        code_hash TEXT NOT NULL,
         expires_at INTEGER NOT NULL,
-        PRIMARY KEY (organizer_id, purpose)
+        attempts INTEGER NOT NULL,
+        last_sent_at INTEGER NOT NULL,
+        window_start INTEGER NOT NULL,
+        send_count INTEGER NOT NULL
       );
       CREATE TABLE IF NOT EXISTS sessions (
         token_hash TEXT PRIMARY KEY,
@@ -233,6 +252,15 @@ export class GameStore {
         PRIMARY KEY (game_id, txid)
       );
     `);
+    const organizerColumns = this.db.prepare("PRAGMA table_info(organizers)").all() as unknown as {
+      readonly name: string;
+    }[];
+    if (!organizerColumns.some((column) => column.name === "email")) {
+      this.db.exec("ALTER TABLE organizers ADD COLUMN email TEXT");
+    }
+    this.db.exec(
+      "CREATE UNIQUE INDEX IF NOT EXISTS organizers_email_unique ON organizers(email) WHERE email IS NOT NULL"
+    );
   }
 
   transaction<T>(action: () => T): T {
@@ -473,115 +501,75 @@ export class GameStore {
 
   createOrganizer(organizer: OrganizerRecord): void {
     this.db
-      .prepare("INSERT INTO organizers (id, handle, display_name, created_at) VALUES (?, ?, ?, ?)")
-      .run(organizer.id, organizer.handle, organizer.displayName, organizer.createdAt);
+      .prepare(
+        "INSERT INTO organizers (id, email, handle, display_name, created_at) VALUES (?, ?, ?, ?, ?)"
+      )
+      .run(
+        organizer.id,
+        organizer.email.length > 0 ? organizer.email : null,
+        organizer.handle,
+        organizer.displayName,
+        organizer.createdAt
+      );
   }
 
   getOrganizer(id: string): OrganizerRecord | null {
     const row = this.db.prepare("SELECT * FROM organizers WHERE id = ?").get(id) as
       | OrganizerRow
       | undefined;
-    return row === undefined
-      ? null
-      : {
-          id: row.id,
-          handle: row.handle,
-          displayName: row.display_name,
-          createdAt: row.created_at
-        };
+    return row === undefined ? null : rowToOrganizer(row);
   }
 
   getOrganizerByHandle(handle: string): OrganizerRecord | null {
     const row = this.db.prepare("SELECT * FROM organizers WHERE handle = ?").get(handle) as
       | OrganizerRow
       | undefined;
-    return row === undefined
-      ? null
-      : {
-          id: row.id,
-          handle: row.handle,
-          displayName: row.display_name,
-          createdAt: row.created_at
-        };
+    return row === undefined ? null : rowToOrganizer(row);
   }
 
-  listCredentials(organizerId: string): readonly CredentialRecord[] {
-    const rows = this.db
-      .prepare("SELECT * FROM credentials WHERE organizer_id = ? ORDER BY created_at ASC")
-      .all(organizerId) as unknown as CredentialRow[];
-    return rows.map((row) => ({
-      id: row.id,
-      organizerId: row.organizer_id,
-      publicKey: row.public_key,
-      counter: row.counter,
-      transports: JSON.parse(row.transports_json) as readonly string[],
-      createdAt: row.created_at
-    }));
-  }
-
-  getCredential(id: string): CredentialRecord | null {
-    const row = this.db.prepare("SELECT * FROM credentials WHERE id = ?").get(id) as
-      | CredentialRow
+  getOrganizerByEmail(email: string): OrganizerRecord | null {
+    const row = this.db.prepare("SELECT * FROM organizers WHERE email = ?").get(email) as
+      | OrganizerRow
       | undefined;
-    if (row === undefined) return null;
-    return {
-      id: row.id,
-      organizerId: row.organizer_id,
-      publicKey: row.public_key,
-      counter: row.counter,
-      transports: JSON.parse(row.transports_json) as readonly string[],
-      createdAt: row.created_at
-    };
+    return row === undefined ? null : rowToOrganizer(row);
   }
 
-  insertCredential(credential: CredentialRecord): void {
+  getOtp(email: string): OtpRecord | null {
+    const row = this.db.prepare("SELECT * FROM email_otps WHERE email = ?").get(email) as
+      | OtpRow
+      | undefined;
+    return row === undefined ? null : rowToOtp(row);
+  }
+
+  upsertOtp(otp: OtpRecord): void {
     this.db.prepare(`
-      INSERT INTO credentials (id, organizer_id, public_key, counter, transports_json, created_at)
-      VALUES (?, ?, ?, ?, ?, ?)
+      INSERT INTO email_otps (
+        email, code_hash, expires_at, attempts, last_sent_at, window_start, send_count
+      ) VALUES (?, ?, ?, ?, ?, ?, ?)
+      ON CONFLICT(email) DO UPDATE SET
+        code_hash = excluded.code_hash,
+        expires_at = excluded.expires_at,
+        attempts = excluded.attempts,
+        last_sent_at = excluded.last_sent_at,
+        window_start = excluded.window_start,
+        send_count = excluded.send_count
     `).run(
-      credential.id,
-      credential.organizerId,
-      credential.publicKey,
-      credential.counter,
-      JSON.stringify(credential.transports),
-      credential.createdAt
+      otp.email,
+      otp.codeHash,
+      otp.expiresAt,
+      otp.attempts,
+      otp.lastSentAt,
+      otp.windowStart,
+      otp.sendCount
     );
   }
 
-  updateCredentialCounter(id: string, counter: number): void {
-    this.db.prepare("UPDATE credentials SET counter = ? WHERE id = ?").run(counter, id);
+  updateOtpAttempts(email: string, attempts: number): void {
+    this.db.prepare("UPDATE email_otps SET attempts = ? WHERE email = ?").run(attempts, email);
   }
 
-  saveChallenge(
-    organizerId: string,
-    purpose: string,
-    challenge: string,
-    expiresAt: number
-  ): void {
-    this.db
-      .prepare(`
-        INSERT INTO webauthn_challenges (organizer_id, purpose, challenge, expires_at)
-        VALUES (?, ?, ?, ?)
-        ON CONFLICT(organizer_id, purpose) DO UPDATE SET
-          challenge = excluded.challenge,
-          expires_at = excluded.expires_at
-      `)
-      .run(organizerId, purpose, challenge, expiresAt);
-  }
-
-  consumeChallenge(organizerId: string, purpose: string, now: number): string | null {
-    const row = this.db
-      .prepare(
-        "SELECT challenge, expires_at FROM webauthn_challenges WHERE organizer_id = ? AND purpose = ?"
-      )
-      .get(organizerId, purpose) as
-      | { readonly challenge: string; readonly expires_at: number }
-      | undefined;
-    this.db
-      .prepare("DELETE FROM webauthn_challenges WHERE organizer_id = ? AND purpose = ?")
-      .run(organizerId, purpose);
-    if (row === undefined || row.expires_at < now) return null;
-    return row.challenge;
+  deleteOtp(email: string): void {
+    this.db.prepare("DELETE FROM email_otps WHERE email = ?").run(email);
   }
 
   createSession(tokenHash: string, organizerId: string, expiresAt: number): void {

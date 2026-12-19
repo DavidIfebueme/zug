@@ -263,10 +263,10 @@ export function Home(): ReactElement {
               <span className="plus" />
             </summary>
             <p>
-              Create a passkey at the organizer console, choose a custom AI game or a committed
-              number guess, set the fee and prize mode, and fund a new game vault from your own
-              shielded wallet. Rules lock when the game opens, and any valid attempt can win. See{" "}
-              <a href="/organizer">Host a game</a>.
+              Sign in at the organizer console with your email and a one-time code. Choose a custom
+              AI game or a committed number guess, set the fee and prize mode, and fund a new game
+              vault from your own shielded wallet. Rules lock when the game opens, and any valid
+              attempt can win. See <a href="/organizer">Host a game</a>.
             </p>
           </details>
         </div>

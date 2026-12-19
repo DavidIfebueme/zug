@@ -9,7 +9,6 @@
     "preview": "vite preview"
   },
   "dependencies": {
-    "@simplewebauthn/browser": "14.2.0",
     "@zug/core": "workspace:*",
     "qrcode": "1.5.4",
     "react": "19.3.1",

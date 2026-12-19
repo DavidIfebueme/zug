@@ -100,18 +100,20 @@ export interface GameRecord {
 
 export interface OrganizerRecord {
   readonly id: string;
+  readonly email: string;
   readonly handle: string;
   readonly displayName: string;
   readonly createdAt: number;
 }
 
-export interface CredentialRecord {
-  readonly id: string;
-  readonly organizerId: string;
-  readonly publicKey: string;
-  readonly counter: number;
-  readonly transports: readonly string[];
-  readonly createdAt: number;
+export interface OtpRecord {
+  readonly email: string;
+  readonly codeHash: string;
+  readonly expiresAt: number;
+  readonly attempts: number;
+  readonly lastSentAt: number;
+  readonly windowStart: number;
+  readonly sendCount: number;
 }
 
 export interface LegacyAttemptRecord {

@@ -69,6 +69,7 @@ describe("public snapshot", () => {
     const store = GameStore.open(":memory:");
     store.createOrganizer({
       id: "org1",
+      email: "alice@example.com",
       handle: "alice",
       displayName: "Alice",
       createdAt: 1

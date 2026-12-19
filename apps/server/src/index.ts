@@ -2,13 +2,9 @@ import { readFile } from "node:fs/promises";
 import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import { extname, resolve, sep } from "node:path";
 import { Effect } from "effect";
-import type {
-  AuthenticationResponseJSON,
-  RegistrationResponseJSON
-} from "@simplewebauthn/server";
 import { parseZatoshis, validateAddress } from "@zug/core";
 import { runAgent } from "./agent.js";
-import { AuthService, SESSION_MAX_AGE_SECONDS } from "./auth.js";
+import { AuthError, AuthService, SESSION_MAX_AGE_SECONDS } from "./auth.js";
 import { loadConfig, type Config } from "./config.js";
 import {
   configHashFor,
@@ -572,37 +568,28 @@ async function handleApi(
     sendJson(response, 200, snapshot);
     return;
   }
-  if (pathname === "/api/organizers/register/options") {
+  if (pathname === "/api/organizers/otp/request") {
     if (method !== "POST") methodNotAllowed(response);
     const body = await readJson(request);
     if (!isRecord(body)) throw new HttpError(400, "Invalid request");
+    const email = stringField(body, "email");
     try {
-      const result = await context.auth.registerOptions(
-        stringField(body, "handle"),
-        typeof body.displayName === "string" ? body.displayName : ""
-      );
-      sendJson(response, 200, {
-        organizer: publicOrganizer(result.organizer),
-        options: result.options
-      });
+      await context.auth.requestOtp(email);
+      sendJson(response, 200, { ok: true });
     } catch (error) {
-      if (error instanceof HttpError) throw error;
-      if (error instanceof Error) throw new HttpError(409, error.message);
+      if (error instanceof AuthError) throw new HttpError(error.status, error.message);
       throw error;
     }
     return;
   }
-  if (pathname === "/api/organizers/register/verify") {
+  if (pathname === "/api/organizers/otp/verify") {
     if (method !== "POST") methodNotAllowed(response);
     const body = await readJson(request);
-    if (!isRecord(body) || !isRecord(body.response)) {
-      throw new HttpError(400, "Registration response is required");
-    }
+    if (!isRecord(body)) throw new HttpError(400, "Invalid request");
+    const email = stringField(body, "email");
+    const code = stringField(body, "code");
     try {
-      const result = await context.auth.registerVerify(
-        stringField(body, "handle"),
-        body.response as unknown as RegistrationResponseJSON
-      );
+      const result = context.auth.verifyOtp(email, code);
       sendJson(
         response,
         200,
@@ -610,49 +597,7 @@ async function handleApi(
         { "set-cookie": context.auth.sessionCookie(result.token, SESSION_MAX_AGE_SECONDS) }
       );
     } catch (error) {
-      if (error instanceof HttpError) throw error;
-      if (error instanceof Error) throw new HttpError(400, error.message);
-      throw error;
-    }
-    return;
-  }
-  if (pathname === "/api/organizers/login/options") {
-    if (method !== "POST") methodNotAllowed(response);
-    const body = await readJson(request);
-    if (!isRecord(body)) throw new HttpError(400, "Invalid request");
-    try {
-      const result = await context.auth.loginOptions(stringField(body, "handle"));
-      sendJson(response, 200, {
-        organizer: publicOrganizer(result.organizer),
-        options: result.options
-      });
-    } catch (error) {
-      if (error instanceof HttpError) throw error;
-      if (error instanceof Error) throw new HttpError(404, error.message);
-      throw error;
-    }
-    return;
-  }
-  if (pathname === "/api/organizers/login/verify") {
-    if (method !== "POST") methodNotAllowed(response);
-    const body = await readJson(request);
-    if (!isRecord(body) || !isRecord(body.response)) {
-      throw new HttpError(400, "Login response is required");
-    }
-    try {
-      const result = await context.auth.loginVerify(
-        stringField(body, "handle"),
-        body.response as unknown as AuthenticationResponseJSON
-      );
-      sendJson(
-        response,
-        200,
-        { organizer: publicOrganizer(result.organizer) },
-        { "set-cookie": context.auth.sessionCookie(result.token, SESSION_MAX_AGE_SECONDS) }
-      );
-    } catch (error) {
-      if (error instanceof HttpError) throw error;
-      if (error instanceof Error) throw new HttpError(401, error.message);
+      if (error instanceof AuthError) throw new HttpError(error.status, error.message);
       throw error;
     }
     return;
