@@ -21,6 +21,7 @@ import {
   organizerRegisterOptions,
   organizerRegisterVerify
 } from "./api";
+import { SiteNav, type NavItem } from "./SiteNav";
 import { short, zec } from "./ui";
 import { useCopy } from "./use-copy";
 import type {
@@ -301,6 +302,22 @@ export function Organizer(): ReactElement {
     setForm((current) => ({ ...current, [key]: value }));
   };
 
+  const navItems: readonly NavItem[] = [
+    { href: "/", label: "HOME" },
+    { href: "/games", label: "GAMES" },
+    ...(session !== null
+      ? [
+          {
+            label: "LOG OUT",
+            disabled: busy,
+            onClick: () => {
+              void logout();
+            }
+          }
+        ]
+      : [])
+  ];
+
   return (
     <div className="shell">
       <header className="masthead">
@@ -311,15 +328,7 @@ export function Organizer(): ReactElement {
           <span className="dot" aria-hidden="true" />
           {session === null ? "HOST A GAME" : `HOST · @${session.organizer.handle}`}
         </div>
-        <nav className="nav">
-          <a href="/">HOME</a>
-          <a href="/games">GAMES</a>
-          {session !== null && (
-            <button type="button" className="nav-button" disabled={busy} onClick={() => void logout()}>
-              LOG OUT
-            </button>
-          )}
-        </nav>
+        <SiteNav items={navItems} />
       </header>
 
       <main className="organizer-page">

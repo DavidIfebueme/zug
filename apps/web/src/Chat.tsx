@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ReactElement } from "react";
 import QRCode from "qrcode";
 import { buildZip321, memoMessageMaxBytes, parseZatoshis, validateAddress } from "@zug/core";
 import { Redaction, short, zec, Toasts, type Toast } from "./ui";
+import { SiteNav } from "./SiteNav";
 import { useCopy } from "./use-copy";
 import { useSnapshot } from "./use-snapshot";
 import type { Attempt, GameStatus } from "./types";
@@ -228,11 +229,13 @@ export function Chat({ gameId }: { readonly gameId?: string }): ReactElement {
           <span className="dot" aria-hidden="true" />
           {statusLabel(status, snapshot?.attempts.length ?? 0, snapshot?.season.status ?? "open")}
         </div>
-        <nav className="nav">
-          <a href="/">HOME</a>
-          <a href="/games">GAMES</a>
-          <a href="/#how">HOW IT WORKS</a>
-        </nav>
+        <SiteNav
+          items={[
+            { href: "/", label: "HOME" },
+            { href: "/games", label: "GAMES" },
+            { href: "/#how", label: "HOW IT WORKS" }
+          ]}
+        />
       </header>
 
       {game !== undefined && (
