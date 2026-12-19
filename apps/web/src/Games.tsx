@@ -1,5 +1,6 @@
 import type { ReactElement } from "react";
 import { GameCard } from "./GameCard";
+import { SiteNav } from "./SiteNav";
 import { useGames } from "./use-games";
 
 export function Games(): ReactElement {
@@ -15,10 +16,12 @@ export function Games(): ReactElement {
           <span className="dot" aria-hidden="true" />
           ALL GAMES
         </div>
-        <nav className="nav">
-          <a href="/">HOME</a>
-          <a href="/organizer">HOST A GAME</a>
-        </nav>
+        <SiteNav
+          items={[
+            { href: "/", label: "HOME" },
+            { href: "/organizer", label: "HOST A GAME" }
+          ]}
+        />
       </header>
 
       <main className="games-page">

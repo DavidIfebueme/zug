@@ -1,5 +1,6 @@
 import { type ReactElement } from "react";
 import { GameCard } from "./GameCard";
+import { SiteNav } from "./SiteNav";
 import { summaryFromSnapshot } from "./summary";
 import { short, zec } from "./ui";
 import { useCopy } from "./use-copy";
@@ -32,11 +33,13 @@ export function Home(): ReactElement {
           <span className="dot" aria-hidden="true" />
           {liveLabel}
         </div>
-        <nav className="nav">
-          <a href="#games">GAMES</a>
-          <a href="#how">HOW IT WORKS</a>
-          <a href="/organizer">HOST A GAME</a>
-        </nav>
+        <SiteNav
+          items={[
+            { href: "#games", label: "GAMES" },
+            { href: "#how", label: "HOW IT WORKS" },
+            { href: "/organizer", label: "HOST A GAME" }
+          ]}
+        />
       </header>
 
       <main className="arena">
