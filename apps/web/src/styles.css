@@ -2221,3 +2221,21 @@ details p {
     transform: none;
   }
 }
+
+.auth-warning {
+  max-width: 560px;
+  margin: 24px 0 0;
+  padding: 12px 14px;
+  font-family: var(--mono);
+  font-size: 10px;
+  line-height: 1.55;
+  letter-spacing: 0.04em;
+  color: var(--ink-soft);
+  background: var(--paper-hi);
+  border: 1px dashed var(--signal);
+}
+
+.auth-error {
+  max-width: 560px;
+  margin: 14px 0 0;
+}

@@ -13,9 +13,9 @@ import type { Config } from "./config.js";
 import type { OrganizerRecord } from "./game-types.js";
 import type { GameStore } from "./state.js";
 
-const CHALLENGE_TTL_MS = 5 * 60_000;
+const CHALLENGE_TTL_MS = 10 * 60_000;
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
-const SUPPORTED_ALGORITHMS = [-8, -7, -257];
+const SUPPORTED_ALGORITHMS = [-7, -257, -8];
 
 export interface SessionResult {
   readonly organizer: OrganizerRecord;
