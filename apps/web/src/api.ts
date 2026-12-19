@@ -1,10 +1,4 @@
 import type {
-  AuthenticationResponseJSON,
-  PublicKeyCredentialCreationOptionsJSON,
-  PublicKeyCredentialRequestOptionsJSON,
-  RegistrationResponseJSON
-} from "@simplewebauthn/browser";
-import type {
   GameSummary,
   GameTemplate,
   FeeMode,
@@ -98,60 +92,21 @@ export async function fetchOrganizer(): Promise<OrganizerGamesResponse | null> {
   return (await response.json()) as OrganizerGamesResponse;
 }
 
-export interface RegistrationOptions {
-  readonly organizer: OrganizerInfo;
-  readonly options: PublicKeyCredentialCreationOptionsJSON;
-}
-
-export interface AuthenticationOptions {
-  readonly organizer: OrganizerInfo;
-  readonly options: PublicKeyCredentialRequestOptionsJSON;
-}
-
-export async function organizerRegisterOptions(
-  handle: string,
-  displayName: string
-): Promise<RegistrationOptions> {
-  return await request<RegistrationOptions>("/api/organizers/register/options", {
+export async function organizerRequestOtp(email: string): Promise<void> {
+  await request<{ readonly ok: boolean }>("/api/organizers/otp/request", {
     method: "POST",
     headers: { "content-type": "application/json" },
-    body: JSON.stringify({ handle, displayName })
+    body: JSON.stringify({ email })
   });
 }
 
-export async function organizerRegisterVerify(
-  handle: string,
-  response: RegistrationResponseJSON
-): Promise<OrganizerInfo> {
+export async function organizerVerifyOtp(email: string, code: string): Promise<OrganizerInfo> {
   const body = await request<{ readonly organizer: OrganizerInfo }>(
-    "/api/organizers/register/verify",
+    "/api/organizers/otp/verify",
     {
       method: "POST",
       headers: { "content-type": "application/json" },
-      body: JSON.stringify({ handle, response })
-    }
-  );
-  return body.organizer;
-}
-
-export async function organizerLoginOptions(handle: string): Promise<AuthenticationOptions> {
-  return await request<AuthenticationOptions>("/api/organizers/login/options", {
-    method: "POST",
-    headers: { "content-type": "application/json" },
-    body: JSON.stringify({ handle })
-  });
-}
-
-export async function organizerLoginVerify(
-  handle: string,
-  response: AuthenticationResponseJSON
-): Promise<OrganizerInfo> {
-  const body = await request<{ readonly organizer: OrganizerInfo }>(
-    "/api/organizers/login/verify",
-    {
-      method: "POST",
-      headers: { "content-type": "application/json" },
-      body: JSON.stringify({ handle, response })
+      body: JSON.stringify({ email, code })
     }
   );
   return body.organizer;

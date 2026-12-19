@@ -117,31 +117,31 @@ describe("game store", () => {
     store.close();
   });
 
-  it("stores organizers, credentials, challenges and sessions", () => {
+  it("stores organizers, one-time codes and sessions", () => {
     const store = GameStore.open(":memory:");
     store.createOrganizer({
       id: "org1",
+      email: "alice@example.com",
       handle: "alice",
       displayName: "Alice",
       createdAt: 1
     });
     expect(store.getOrganizerByHandle("alice")?.id).toBe("org1");
-    store.insertCredential({
-      id: "cred1",
-      organizerId: "org1",
-      publicKey: "pk",
-      counter: 0,
-      transports: ["internal"],
-      createdAt: 2
+    expect(store.getOrganizerByEmail("alice@example.com")?.id).toBe("org1");
+    store.upsertOtp({
+      email: "alice@example.com",
+      codeHash: "hash",
+      expiresAt: 100,
+      attempts: 0,
+      lastSentAt: 10,
+      windowStart: 10,
+      sendCount: 1
     });
-    expect(store.listCredentials("org1")).toHaveLength(1);
-    store.updateCredentialCounter("cred1", 4);
-    expect(store.getCredential("cred1")?.counter).toBe(4);
-    store.saveChallenge("org1", "login", "challenge", 100);
-    expect(store.consumeChallenge("org1", "login", 50)).toBe("challenge");
-    expect(store.consumeChallenge("org1", "login", 50)).toBeNull();
-    store.saveChallenge("org1", "login", "old", 10);
-    expect(store.consumeChallenge("org1", "login", 20)).toBeNull();
+    expect(store.getOtp("alice@example.com")?.sendCount).toBe(1);
+    store.updateOtpAttempts("alice@example.com", 2);
+    expect(store.getOtp("alice@example.com")?.attempts).toBe(2);
+    store.deleteOtp("alice@example.com");
+    expect(store.getOtp("alice@example.com")).toBeNull();
     store.createSession("tokenhash", "org1", 100);
     expect(store.getSession("tokenhash", 50)).toBe("org1");
     expect(store.getSession("tokenhash", 101)).toBeNull();

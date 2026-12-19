@@ -20,6 +20,9 @@ export interface Config {
   readonly addressIndex: number;
   readonly publicOrigin: string;
   readonly rpId: string;
+  readonly brevoApiKey: string;
+  readonly brevoSenderEmail: string;
+  readonly brevoSenderName: string;
   readonly maxActiveGames: number;
   readonly maxAwaitingGames: number;
   readonly maxGamesPerOrganizer: number;
@@ -75,6 +78,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     addressIndex: numberEnv(env, "ZUG_ADDRESS_INDEX", 0),
     publicOrigin: publicUrl.origin,
     rpId: publicUrl.hostname,
+    brevoApiKey: env.BREVO_API_KEY ?? "",
+    brevoSenderEmail: env.BREVO_SENDER_EMAIL ?? "",
+    brevoSenderName: env.BREVO_SENDER_NAME ?? "zugzec",
     maxActiveGames: numberEnv(env, "ZUG_MAX_ACTIVE_GAMES", 20),
     maxAwaitingGames: numberEnv(env, "ZUG_MAX_AWAITING_GAMES", 50),
     maxGamesPerOrganizer: numberEnv(env, "ZUG_MAX_GAMES_PER_ORGANIZER", 5)

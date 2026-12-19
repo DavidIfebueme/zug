@@ -1,21 +1,30 @@
-import { createHash, randomBytes, randomUUID } from "node:crypto";
 import {
-  generateAuthenticationOptions,
-  generateRegistrationOptions,
-  verifyAuthenticationResponse,
-  verifyRegistrationResponse,
-  type AuthenticationResponseJSON,
-  type PublicKeyCredentialCreationOptionsJSON,
-  type PublicKeyCredentialRequestOptionsJSON,
-  type RegistrationResponseJSON
-} from "@simplewebauthn/server";
+  createHash,
+  createHmac,
+  randomBytes,
+  randomInt,
+  randomUUID,
+  timingSafeEqual
+} from "node:crypto";
 import type { Config } from "./config.js";
 import type { OrganizerRecord } from "./game-types.js";
 import type { GameStore } from "./state.js";
 
-const CHALLENGE_TTL_MS = 10 * 60_000;
+const OTP_TTL_MS = 10 * 60_000;
+const OTP_RESEND_MS = 60_000;
+const OTP_WINDOW_MS = 60 * 60_000;
+const OTP_MAX_SENDS = 5;
+const OTP_MAX_ATTEMPTS = 5;
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
-const SUPPORTED_ALGORITHMS = [-7, -257, -8];
+
+export class AuthError extends Error {
+  constructor(
+    readonly status: number,
+    message: string
+  ) {
+    super(message);
+  }
+}
 
 export interface SessionResult {
   readonly organizer: OrganizerRecord;
@@ -23,161 +32,164 @@ export interface SessionResult {
   readonly expiresAt: number;
 }
 
+export interface OtpEmail {
+  readonly to: string;
+  readonly code: string;
+  readonly expiresMinutes: number;
+}
+
+export type EmailSender = (message: OtpEmail) => Promise<void>;
+
 function hashToken(token: string): string {
   return createHash("sha256").update(token).digest("hex");
 }
 
-function normalizeHandle(value: string): string {
-  const handle = value.trim().toLowerCase();
-  if (!/^[a-z0-9][a-z0-9_-]{2,23}$/.test(handle)) {
-    throw new Error("Handle must be 3 to 24 characters using letters, numbers, _ or -");
+function normalizeEmail(rawEmail: string): string {
+  const email = rawEmail.trim().toLowerCase();
+  if (
+    email.length === 0 ||
+    email.length > 254 ||
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+  ) {
+    throw new AuthError(400, "Enter a valid email address");
   }
-  return handle;
+  return email;
 }
 
-function normalizeDisplayName(value: string, fallback: string): string {
-  const displayName = value.trim();
-  if (displayName.length === 0) return fallback;
-  if (displayName.length > 60) throw new Error("Display name is limited to 60 characters");
-  return displayName;
+function hashCode(config: Config, email: string, code: string): string {
+  return createHmac("sha256", Buffer.from(config.walletKey))
+    .update(`${email}:${code}`)
+    .digest("hex");
+}
+
+function handleSeed(email: string): string {
+  const local = email.split("@")[0] ?? "";
+  const cleaned = local
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]/g, "")
+    .replace(/^[^a-z0-9]+/, "");
+  if (cleaned.length >= 3) return cleaned.slice(0, 24);
+  const padded = `${cleaned}organizer`.replace(/[^a-z0-9_-]/g, "");
+  return padded.slice(0, 24);
+}
+
+export function brevoSender(config: Config): EmailSender {
+  return async ({ to, code, expiresMinutes }) => {
+    if (config.brevoApiKey.length === 0 || config.brevoSenderEmail.length === 0) {
+      throw new AuthError(503, "Email sign-in is not configured");
+    }
+    const text = `Your ZUG organizer code is ${code}. It expires in ${String(expiresMinutes)} minutes. If you did not request it, ignore this email.`;
+    const html = `<p>Your ZUG organizer code is <strong style="font-size:20px;letter-spacing:2px">${code}</strong>.</p><p>It expires in ${String(expiresMinutes)} minutes. If you did not request it, ignore this email.</p>`;
+    let response: Response;
+    try {
+      response = await fetch("https://api.brevo.com/v3/smtp/email", {
+        method: "POST",
+        headers: {
+          "api-key": config.brevoApiKey,
+          "content-type": "application/json",
+          accept: "application/json"
+        },
+        body: JSON.stringify({
+          sender: {
+            name: config.brevoSenderName,
+            email: config.brevoSenderEmail
+          },
+          to: [{ email: to }],
+          subject: "Your ZUG organizer code",
+          textContent: text,
+          htmlContent: html
+        }),
+        signal: AbortSignal.timeout(15_000)
+      });
+    } catch (error) {
+      console.error("Brevo request failed", error);
+      throw new AuthError(502, "Could not send the code. Try again.");
+    }
+    if (!response.ok) {
+      const detail = await response.text().catch(() => "");
+      console.error(`Brevo returned ${String(response.status)}: ${detail.slice(0, 300)}`);
+      throw new AuthError(502, "Could not send the code. Try again.");
+    }
+  };
 }
 
 export class AuthService {
   constructor(
     private readonly store: GameStore,
-    private readonly config: Config
+    private readonly config: Config,
+    private readonly sendEmail: EmailSender = brevoSender(config)
   ) {}
 
-  private expectedOrigins(): readonly string[] {
-    const origins = [this.config.publicOrigin];
-    const url = new URL(this.config.publicOrigin);
-    if (!url.hostname.startsWith("www.") && url.hostname !== "localhost" && url.hostname !== "127.0.0.1") {
-      const www = new URL(this.config.publicOrigin);
-      www.hostname = `www.${www.hostname}`;
-      origins.push(www.origin);
+  async requestOtp(rawEmail: string, now: number = Date.now()): Promise<void> {
+    const email = normalizeEmail(rawEmail);
+    const existing = this.store.getOtp(email);
+    if (existing !== null && now - existing.lastSentAt < OTP_RESEND_MS) {
+      const wait = Math.ceil((OTP_RESEND_MS - (now - existing.lastSentAt)) / 1000);
+      throw new AuthError(429, `Wait ${String(wait)} seconds before requesting another code.`);
     }
-    return origins;
+    let windowStart = now;
+    let sendCount = 0;
+    if (existing !== null && now - existing.windowStart < OTP_WINDOW_MS) {
+      windowStart = existing.windowStart;
+      sendCount = existing.sendCount;
+    }
+    if (sendCount >= OTP_MAX_SENDS) {
+      throw new AuthError(429, "Too many codes requested. Try again later.");
+    }
+    const code = randomInt(0, 1_000_000).toString().padStart(6, "0");
+    await this.sendEmail({ to: email, code, expiresMinutes: OTP_TTL_MS / 60_000 });
+    this.store.upsertOtp({
+      email,
+      codeHash: hashCode(this.config, email, code),
+      expiresAt: now + OTP_TTL_MS,
+      attempts: 0,
+      lastSentAt: now,
+      windowStart,
+      sendCount: sendCount + 1
+    });
   }
 
-  async registerOptions(
-    rawHandle: string,
-    rawDisplayName: string,
-    now: number = Date.now()
-  ): Promise<{ readonly organizer: OrganizerRecord; readonly options: PublicKeyCredentialCreationOptionsJSON }> {
-    const handle = normalizeHandle(rawHandle);
-    const displayName = normalizeDisplayName(rawDisplayName, handle);
-    const existing = this.store.getOrganizerByHandle(handle);
-    if (existing !== null && this.store.listCredentials(existing.id).length > 0) {
-      throw new Error("That handle is already registered");
-    }
-    const organizer =
-      existing ??
-      {
-        id: randomUUID(),
-        handle,
-        displayName,
-        createdAt: now
-      };
-    if (existing === null) this.store.createOrganizer(organizer);
-    const options = await generateRegistrationOptions({
-      rpName: "ZUG",
-      rpID: this.config.rpId,
-      userName: organizer.handle,
-      userID: new TextEncoder().encode(organizer.id),
-      userDisplayName: organizer.displayName,
-      attestationType: "none",
-      supportedAlgorithmIDs: SUPPORTED_ALGORITHMS,
-      authenticatorSelection: {
-        residentKey: "preferred",
-        userVerification: "preferred"
+  verifyOtp(rawEmail: string, rawCode: string, now: number = Date.now()): SessionResult {
+    const email = normalizeEmail(rawEmail);
+    const code = rawCode.trim();
+    if (!/^\d{6}$/.test(code)) throw new AuthError(400, "Enter the 6-digit code from the email.");
+    const otp = this.store.getOtp(email);
+    if (otp === null || otp.expiresAt < now || otp.attempts >= OTP_MAX_ATTEMPTS) {
+      if (otp !== null && (otp.expiresAt < now || otp.attempts >= OTP_MAX_ATTEMPTS)) {
+        this.store.deleteOtp(email);
       }
-    });
-    this.store.saveChallenge(organizer.id, "register", options.challenge, now + CHALLENGE_TTL_MS);
-    return { organizer, options };
-  }
-
-  async registerVerify(
-    rawHandle: string,
-    response: RegistrationResponseJSON,
-    now: number = Date.now()
-  ): Promise<SessionResult> {
-    const handle = normalizeHandle(rawHandle);
-    const organizer = this.store.getOrganizerByHandle(handle);
-    if (organizer === null) throw new Error("Organizer not found");
-    const expectedChallenge = this.store.consumeChallenge(organizer.id, "register", now);
-    if (expectedChallenge === null) throw new Error("Registration challenge expired");
-    const verification = await verifyRegistrationResponse({
-      response,
-      expectedChallenge,
-      expectedOrigin: [...this.expectedOrigins()],
-      expectedRPID: this.config.rpId,
-      supportedAlgorithmIDs: SUPPORTED_ALGORITHMS,
-      requireUserVerification: false
-    });
-    if (!verification.verified) throw new Error("Passkey registration failed");
-    const { credential } = verification.registrationInfo;
-    this.store.insertCredential({
-      id: credential.id,
-      organizerId: organizer.id,
-      publicKey: Buffer.from(credential.publicKey).toString("base64url"),
-      counter: credential.counter,
-      transports: credential.transports ?? [],
-      createdAt: now
-    });
-    return this.createSession(organizer, now);
-  }
-
-  async loginOptions(
-    rawHandle: string,
-    now: number = Date.now()
-  ): Promise<{ readonly organizer: OrganizerRecord; readonly options: PublicKeyCredentialRequestOptionsJSON }> {
-    const handle = normalizeHandle(rawHandle);
-    const organizer = this.store.getOrganizerByHandle(handle);
-    if (organizer === null) throw new Error("Organizer or passkey not found");
-    const credentials = this.store.listCredentials(organizer.id);
-    if (credentials.length === 0) throw new Error("Organizer or passkey not found");
-    const options = await generateAuthenticationOptions({
-      rpID: this.config.rpId,
-      allowCredentials: credentials.map((credential) => ({
-        id: credential.id,
-        transports: [...credential.transports]
-      })),
-      userVerification: "preferred"
-    });
-    this.store.saveChallenge(organizer.id, "login", options.challenge, now + CHALLENGE_TTL_MS);
-    return { organizer, options };
-  }
-
-  async loginVerify(
-    rawHandle: string,
-    response: AuthenticationResponseJSON,
-    now: number = Date.now()
-  ): Promise<SessionResult> {
-    const handle = normalizeHandle(rawHandle);
-    const organizer = this.store.getOrganizerByHandle(handle);
-    if (organizer === null) throw new Error("Organizer not found");
-    const stored = this.store.getCredential(response.id);
-    if (stored?.organizerId !== organizer.id) {
-      throw new Error("Passkey is not registered for that organizer");
+      throw new AuthError(401, "That code is invalid or expired.");
     }
-    const expectedChallenge = this.store.consumeChallenge(organizer.id, "login", now);
-    if (expectedChallenge === null) throw new Error("Login challenge expired");
-    const verification = await verifyAuthenticationResponse({
-      response,
-      expectedChallenge,
-      expectedOrigin: [...this.expectedOrigins()],
-      expectedRPID: this.config.rpId,
-      credential: {
-        id: stored.id,
-        publicKey: Buffer.from(stored.publicKey, "base64url"),
-        counter: stored.counter,
-        transports: [...stored.transports]
-      },
-      requireUserVerification: false
-    });
-    if (!verification.verified) throw new Error("Passkey login failed");
-    this.store.updateCredentialCounter(stored.id, verification.authenticationInfo.newCounter);
+    const expected = Buffer.from(otp.codeHash, "hex");
+    const actual = Buffer.from(hashCode(this.config, email, code), "hex");
+    if (expected.length !== actual.length || !timingSafeEqual(expected, actual)) {
+      this.store.updateOtpAttempts(email, otp.attempts + 1);
+      throw new AuthError(401, "That code is invalid or expired.");
+    }
+    this.store.deleteOtp(email);
+    const organizer = this.findOrCreateOrganizer(email, now);
     return this.createSession(organizer, now);
+  }
+
+  private findOrCreateOrganizer(email: string, now: number): OrganizerRecord {
+    const existing = this.store.getOrganizerByEmail(email);
+    if (existing !== null) return existing;
+    const seed = handleSeed(email);
+    let handle = seed;
+    while (this.store.getOrganizerByHandle(handle) !== null) {
+      handle = `${seed.slice(0, 19)}-${randomBytes(2).toString("hex")}`;
+    }
+    const local = email.split("@")[0] ?? "";
+    const displayName = (local.trim().length > 0 ? local.trim() : handle).slice(0, 60);
+    const organizer: OrganizerRecord = {
+      id: randomUUID(),
+      email,
+      handle,
+      displayName,
+      createdAt: now
+    };
+    this.store.createOrganizer(organizer);
+    return organizer;
   }
 
   createSession(organizer: OrganizerRecord, now: number = Date.now()): SessionResult {

@@ -6,21 +6,14 @@ import {
   type SubmitEvent
 } from "react";
 import QRCode from "qrcode";
-import {
-  browserSupportsWebAuthn,
-  startAuthentication,
-  startRegistration
-} from "@simplewebauthn/browser";
 import { parseZec } from "@zug/core";
 import {
   cancelGame,
   createGame,
   fetchOrganizer,
-  organizerLoginOptions,
-  organizerLoginVerify,
   organizerLogout,
-  organizerRegisterOptions,
-  organizerRegisterVerify
+  organizerRequestOtp,
+  organizerVerifyOtp
 } from "./api";
 import { SiteNav, type NavItem } from "./SiteNav";
 import { short, zec } from "./ui";
@@ -156,34 +149,11 @@ export function Organizer(): ReactElement {
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [busyGameId, setBusyGameId] = useState<string | null>(null);
-  const [authMode, setAuthMode] = useState<"register" | "login">("register");
-  const [handle, setHandle] = useState("");
-  const [displayName, setDisplayName] = useState("");
-  const [loginHandle, setLoginHandle] = useState("");
+  const [email, setEmail] = useState("");
+  const [otp, setOtp] = useState("");
+  const [otpSent, setOtpSent] = useState(false);
   const [form, setForm] = useState<GameForm>(initialForm);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const hostname = window.location.hostname;
-  const passkeyHostOk =
-    hostname === "zugzec.xyz" ||
-    hostname === "www.zugzec.xyz" ||
-    hostname === "localhost" ||
-    hostname === "127.0.0.1";
-  const webAuthnAvailable = browserSupportsWebAuthn();
-
-  const passkeyError = (cause: unknown, action: "create" | "sign in"): string => {
-    if (cause instanceof Error) {
-      if (cause.name === "NotAllowedError") {
-        return action === "create"
-          ? "No passkey was created. The prompt was cancelled, timed out, or this device has no passkey provider available."
-          : "Passkey sign-in was cancelled or timed out.";
-      }
-      if (cause.name === "SecurityError") {
-        return "This page cannot use a passkey. Open https://zugzec.xyz directly.";
-      }
-      return cause.message;
-    }
-    return action === "create" ? "Passkey registration failed" : "Passkey login failed";
-  };
 
   const loadOrganizer = useCallback(async (): Promise<void> => {
     try {
@@ -211,51 +181,30 @@ export function Organizer(): ReactElement {
     };
   }, [authenticated, loadOrganizer]);
 
-  const passkeyReady = passkeyHostOk && webAuthnAvailable;
-
-  const register = async (event: SubmitEvent<HTMLFormElement>): Promise<void> => {
+  const requestCode = async (event: SubmitEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault();
-    if (!passkeyReady) {
-      setError(
-        !passkeyHostOk
-          ? "Open https://zugzec.xyz directly to create a passkey."
-          : "This browser does not expose passkeys. Use a device with passkeys enabled or a security key."
-      );
-      return;
-    }
     setBusy(true);
     setError(null);
     try {
-      const registration = await organizerRegisterOptions(handle, displayName);
-      const response = await startRegistration({ optionsJSON: registration.options });
-      await organizerRegisterVerify(handle, response);
-      await loadOrganizer();
+      await organizerRequestOtp(email.trim());
+      setOtp("");
+      setOtpSent(true);
     } catch (cause) {
-      setError(passkeyError(cause, "create"));
+      setError(cause instanceof Error ? cause.message : "Could not send the code");
     } finally {
       setBusy(false);
     }
   };
 
-  const login = async (event: SubmitEvent<HTMLFormElement>): Promise<void> => {
+  const verifyCode = async (event: SubmitEvent<HTMLFormElement>): Promise<void> => {
     event.preventDefault();
-    if (!passkeyReady) {
-      setError(
-        !passkeyHostOk
-          ? "Open https://zugzec.xyz directly to sign in with a passkey."
-          : "This browser does not expose passkeys. Use a device with passkeys enabled or a security key."
-      );
-      return;
-    }
     setBusy(true);
     setError(null);
     try {
-      const authentication = await organizerLoginOptions(loginHandle);
-      const response = await startAuthentication({ optionsJSON: authentication.options });
-      await organizerLoginVerify(loginHandle, response);
+      await organizerVerifyOtp(email.trim(), otp.trim());
       await loadOrganizer();
     } catch (cause) {
-      setError(passkeyError(cause, "sign in"));
+      setError(cause instanceof Error ? cause.message : "Could not verify the code");
     } finally {
       setBusy(false);
     }
@@ -382,106 +331,73 @@ export function Organizer(): ReactElement {
               <span className="label">ORGANIZER ACCESS</span>
               <h1>Host your own game.</h1>
               <p>
-                Create a passkey to manage games. No password, no wallet login. You fund each game
-                from your own shielded wallet after creating it.
+                Sign in or create an account with a one-time code sent to your email. There is no
+                password. You fund each game from your own shielded wallet after creating it.
               </p>
             </section>
-            {!passkeyHostOk && (
-              <p className="auth-warning">
-                Passkeys only work on https://zugzec.xyz. This preview URL cannot create or sign in
-                to an organizer account.
-              </p>
-            )}
-            {passkeyHostOk && !webAuthnAvailable && (
-              <p className="auth-warning">
-                This browser does not expose passkeys. Use HTTPS Chrome or Safari on a device with
-                screen lock and passkeys enabled, or connect a security key.
-              </p>
-            )}
             {error !== null && <p className="error-banner auth-error">{error}</p>}
             <div className="auth-single">
-              {authMode === "register" ? (
+              {otpSent ? (
                 <>
-                  <form className="panel-form" onSubmit={(event) => void register(event)}>
-                    <span className="label">NEW ORGANIZER</span>
-                    <h2>Create a passkey.</h2>
+                  <form className="panel-form" onSubmit={(event) => void verifyCode(event)}>
+                    <span className="label">CHECK YOUR EMAIL</span>
+                    <h2>Enter the 6-digit code.</h2>
+                    <p className="auth-note">We sent a code to {email.trim()}.</p>
                     <label>
-                      HANDLE
+                      CODE
                       <input
-                        name="handle"
-                        value={handle}
+                        name="otp"
+                        value={otp}
                         onChange={(event) => {
-                          setHandle(event.target.value);
+                          setOtp(event.target.value.replace(/\D/g, "").slice(0, 6));
                         }}
-                        placeholder="your_name"
-                        autoComplete="username"
+                        placeholder="000000"
+                        inputMode="numeric"
+                        autoComplete="one-time-code"
+                        pattern="[0-9]{6}"
+                        maxLength={6}
                         required
-                        minLength={3}
-                        maxLength={24}
-                        pattern="[a-zA-Z0-9][a-zA-Z0-9_-]{2,23}"
                       />
                     </label>
-                    <label>
-                      DISPLAY NAME
-                      <input
-                        name="displayName"
-                        value={displayName}
-                        onChange={(event) => {
-                          setDisplayName(event.target.value);
-                        }}
-                        placeholder="Optional"
-                        autoComplete="name"
-                        maxLength={60}
-                      />
-                    </label>
-                    <button type="submit" disabled={busy || !passkeyReady}>
-                      {busy ? "WAITING FOR PASSKEY" : "CREATE PASSKEY"}
+                    <button type="submit" disabled={busy || otp.length !== 6}>
+                      {busy ? "CHECKING" : "VERIFY AND CONTINUE"}
                     </button>
                   </form>
                   <button
                     type="button"
                     className="auth-switch"
                     onClick={() => {
-                      setAuthMode("login");
+                      setOtpSent(false);
+                      setOtp("");
                       setError(null);
                     }}
                   >
-                    Already have a passkey? Sign in
+                    Use a different email
                   </button>
                 </>
               ) : (
-                <>
-                  <form className="panel-form" onSubmit={(event) => void login(event)}>
-                    <span className="label">RETURNING ORGANIZER</span>
-                    <h2>Sign in with your passkey.</h2>
-                    <label>
-                      HANDLE
-                      <input
-                        name="loginHandle"
-                        value={loginHandle}
-                        onChange={(event) => {
-                          setLoginHandle(event.target.value);
-                        }}
-                        placeholder="your_name"
-                        autoComplete="username"
-                        required
-                      />
-                    </label>
-                    <button type="submit" disabled={busy || !passkeyReady}>
-                      {busy ? "WAITING FOR PASSKEY" : "SIGN IN"}
-                    </button>
-                  </form>
-                  <button
-                    type="button"
-                    className="auth-switch"
-                    onClick={() => {
-                      setAuthMode("register");
-                      setError(null);
-                    }}
-                  >
-                    New organizer? Create a passkey
+                <form className="panel-form" onSubmit={(event) => void requestCode(event)}>
+                  <span className="label">ORGANIZER ACCESS</span>
+                  <h2>Sign in with your email.</h2>
+                  <label>
+                    EMAIL
+                    <input
+                      type="email"
+                      name="email"
+                      value={email}
+                      onChange={(event) => {
+                        setEmail(event.target.value);
+                      }}
+                      placeholder="you@example.com"
+                      autoComplete="email"
+                      maxLength={254}
+                      required
+                    />
+                  </label>
+                  <button type="submit" disabled={busy || email.trim().length === 0}>
+                    {busy ? "SENDING CODE" : "SEND CODE"}
                   </button>
-                </>
+                </form>
               )}
             </div>
           </>

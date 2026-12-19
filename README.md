@@ -54,7 +54,7 @@ Each game has its own rules that lock when it opens. The organizer sets the base
 
 ## Host a game
 
-Open [zugzec.xyz/organizer](https://zugzec.xyz/organizer) and create a passkey. A passkey is the organizer login. Players still need no account.
+Open [zugzec.xyz/organizer](https://zugzec.xyz/organizer) and sign in with your email. ZUG emails a six-digit one-time code. Players still need no account.
 
 1. Set the title, game type, fees, prize target, and a shielded organizer address for refunds and organizer revenue.
 2. ZUG derives a new game vault and returns a ZIP-321 funding request for the prize target.
