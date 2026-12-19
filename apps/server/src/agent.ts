@@ -21,7 +21,13 @@ import type {
   PendingActionRecord,
   SeasonRecord
 } from "./game-types.js";
-import { decide, renderGamePrompt, SYSTEM, type ModelAttempt } from "./model.js";
+import {
+  decide,
+  renderGamePrompt,
+  SYSTEM,
+  type ModelAttempt,
+  type ModelDecision
+} from "./model.js";
 import type { GameStore } from "./state.js";
 import type {
   WalletGateway,
@@ -37,10 +43,17 @@ const REPLY_PREFIX = "reply|";
 const RELEASE_PREFIX = "release|";
 const REFUND_PREFIX = "refund|";
 const PLAYER_PREFIX = "zug|1|";
+const MODEL_RETRY_MS = 60_000;
 const loggedPayoutFailures = new Map<string, string>();
+let modelUnavailableUntil = 0;
 
 function attemptsBefore(attempts: readonly AttemptRecord[], height: number): number {
-  return attempts.filter((attempt) => attempt.blockHeight < height).length;
+  let count = 0;
+  for (const attempt of attempts) {
+    if (attempt.blockHeight < height) count += 1;
+    else break;
+  }
+  return count;
 }
 
 function toModelAttempt(attempt: AttemptRecord): ModelAttempt {
@@ -74,6 +87,7 @@ function scanAttempts(
     .flatMap((entry) => entry.notes)
     .sort((left, right) => left.blockHeight - right.blockHeight || left.outputIndex - right.outputIndex);
   const attempts = [...store.listAttempts(game.id)];
+  const knownAttemptIds = new Set(attempts.map((attempt) => attempt.id));
   const broadcasts = new Map(
     store.listBroadcasts(game.id).map((broadcast) => [broadcast.txid, broadcast])
   );
@@ -81,7 +95,7 @@ function scanAttempts(
   for (const note of notes) {
     const id = `${note.txid}:${String(note.outputIndex)}`;
     if (note.memo.startsWith(PLAYER_PREFIX)) {
-      if (attempts.some((existing) => existing.id === id)) continue;
+      if (knownAttemptIds.has(id)) continue;
       let memo;
       try {
         memo = parseMemo(new TextEncoder().encode(note.memo));
@@ -105,6 +119,7 @@ function scanAttempts(
         receivedAt: Date.now()
       };
       attempts.push(attempt);
+      knownAttemptIds.add(id);
       store.insertAttempt(current.id, attempt, false);
       continue;
     }
@@ -358,22 +373,31 @@ async function processGuardianAttempt(
   game: GameRecord,
   attempt: AttemptRecord
 ): Promise<GameRecord> {
+  if (Date.now() < modelUnavailableUntil) return game;
   const balance = await wallet.balance(game.accountId);
   const attempts = store.listAttempts(game.id);
   const index = attempts.findIndex((item) => item.id === attempt.id);
   const history = attempts.slice(Math.max(0, index - 12), index).map(toModelAttempt);
   const broadcasts = store.listBroadcasts(game.id);
-  const decision = await decide(
-    config,
-    {
-      potZat: balance.total.toString(),
-      feeZat: gameFeeAt(game.rules, attempts.length).toString(),
-      attempt: toModelAttempt(attempt),
-      history,
-      replies: broadcasts.slice(-8).map((broadcast) => broadcast.body)
-    },
-    game.id === "zug" ? SYSTEM : renderGamePrompt(game.rules.prompt)
-  );
+  let decision: ModelDecision;
+  try {
+    decision = await decide(
+      config,
+      {
+        potZat: balance.total.toString(),
+        feeZat: gameFeeAt(game.rules, attempts.length).toString(),
+        attempt: toModelAttempt(attempt),
+        history,
+        replies: broadcasts.slice(-8).map((broadcast) => broadcast.body)
+      },
+      game.id === "zug" ? SYSTEM : renderGamePrompt(game.rules.prompt)
+    );
+    modelUnavailableUntil = 0;
+  } catch (error) {
+    modelUnavailableUntil = Date.now() + MODEL_RETRY_MS;
+    console.error(`model unavailable; pausing AI replies for ${String(MODEL_RETRY_MS / 1000)}s`, error);
+    throw error;
+  }
   if (decision.reply !== null) {
     await wallet.send(
       game.accountId,

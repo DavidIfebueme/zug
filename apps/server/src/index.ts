@@ -435,7 +435,7 @@ async function createGame(
     await context.wallet.removeAccount(account.accountId).catch(() => undefined);
     throw error;
   }
-  const tip = await context.wallet.tip();
+  const tip = await cachedTip(context);
   const snapshot = await buildSnapshot(
     context.config,
     context.wallet,
@@ -449,7 +449,16 @@ async function createGame(
 }
 
 let snapshotCache = new Map<string, { readonly at: number; readonly body: SnapshotResponse }>();
+let tipCache: { readonly at: number; readonly height: number } | null = null;
 const rateBuckets = new Map<string, { count: number; reset: number }>();
+
+async function cachedTip(context: AppContext): Promise<number> {
+  const now = Date.now();
+  if (tipCache !== null && now - tipCache.at < 3000) return tipCache.height;
+  const height = await context.wallet.tip();
+  tipCache = { at: now, height };
+  return height;
+}
 
 async function snapshotForGame(
   context: AppContext,
@@ -463,7 +472,7 @@ async function snapshotForGame(
     const cached = snapshotCache.get(id);
     if (cached !== undefined && now - cached.at < 3000) return cached.body;
   }
-  const tip = await context.wallet.tip();
+  const tip = await cachedTip(context);
   const organizerHandle = resolveOrganizerHandle(context.store, game);
   const body = await buildSnapshot(
     context.config,
